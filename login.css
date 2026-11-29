@@ -95,3 +95,14 @@ button:hover { filter: brightness(1.15); }
  .auth-card { padding: 25px 20px; }
  h1 { font-size: 25px; }
 }
+/* COPYRIGHT FOOTER */
+footer {
+    width: 100%;
+    padding: 18px 10px;
+    text-align: center;
+    color: #cfc5df;
+    font-size: 12px;
+    background: rgba(17, 12, 32, 0.85);
+    border-top: 1px solid rgba(181, 108, 255, 0.3);
+    margin-top: auto;
+}
