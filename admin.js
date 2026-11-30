@@ -22,6 +22,10 @@ const refreshDrawingsButton = document.getElementById("refreshDrawings");
 const activitiesTable = document.getElementById("activitiesTable");
 const refreshActivitiesButton = document.getElementById("refreshActivities");
 
+// PAYMENT APPROVAL ELEMENTS
+const paymentsTable = document.getElementById("paymentsTable");
+const refreshPaymentsButton = document.getElementById("refreshPayments");
+let allPaymentRequests = [];
 // LOGOUT
 const logoutButton = document.getElementById("logoutButton");
 
