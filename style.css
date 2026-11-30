@@ -282,3 +282,65 @@ footer {
     transition-duration: .01ms !important;
   }
 }
+/* =================================
+   ABOUT ARTVAULT SECTION
+================================= */
+
+.about-section {
+    width: 100%;
+    padding: 80px 20px;
+    text-align: center;
+    position: relative;
+    z-index: 2;
+    background: rgba(10, 10, 25, 0.85);
+}
+
+.about-section h2 {
+    font-size: 36px;
+    color: #ffffff;
+    margin-bottom: 25px;
+    letter-spacing: 3px;
+}
+
+.about-section h2 span {
+    color: #a855f7;
+}
+
+.about-section p {
+    max-width: 750px;
+    margin: 15px auto;
+    color: #ccccdd;
+    font-size: 16px;
+    line-height: 1.8;
+}
+
+.about-section a {
+    display: inline-block;
+    margin-top: 25px;
+    padding: 14px 28px;
+    background: #8b5cf6;
+    color: white;
+    text-decoration: none;
+    border-radius: 8px;
+    font-weight: bold;
+    transition: 0.3s ease;
+}
+
+.about-section a:hover {
+    background: #a855f7;
+    transform: translateY(-3px);
+}
+
+@media (max-width: 600px) {
+    .about-section {
+        padding: 55px 18px;
+    }
+
+    .about-section h2 {
+        font-size: 27px;
+    }
+
+    .about-section p {
+        font-size: 14px;
+    }
+}
