@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -24,6 +25,7 @@
             <a href="#users">Manage Users</a>
             <a href="#drawings">Manage Drawings</a>
             <a href="#activities">Activity Monitoring</a>
+            <a href="#payments">💰 Payment Approvals</a>
             <a href="dashboard.html">User Dashboard</a>
         </nav>
 
@@ -211,10 +213,61 @@
         </section>
 
 
-      <!-- FOOTER -->
-<footer>
-    © 2026 ArtVault | Admin Control Center | All rights reserved.
-</footer>
+        <!-- PAYMENT APPROVALS -->
+        <section id="payments">
+
+            <h2>Payment Approvals 💰</h2>
+
+            <p>
+                Review registration payments of ₹20.
+                Verify each transaction in FamApp before approving.
+            </p>
+
+            <div class="drawing-controls">
+
+                <button type="button" id="refreshPayments">
+                    🔄 Refresh Payments
+                </button>
+
+            </div>
+
+            <div class="table-container">
+
+                <table>
+
+                    <thead>
+                        <tr>
+                            <th>Request ID</th>
+                            <th>Username</th>
+                            <th>Email</th>
+                            <th>Amount</th>
+                            <th>UPI Transaction ID</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="paymentsTable">
+
+                        <tr>
+                            <td colspan="7">
+                                Payment approval system is being configured.
+                            </td>
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+
+        <!-- FOOTER -->
+        <footer>
+            © 2026 ArtVault | Admin Control Center | All rights reserved.
+        </footer>
 
     </main>
 

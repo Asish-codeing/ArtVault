@@ -14,6 +14,11 @@ public class CorsConfig implements WebMvcConfigurer {
                 .allowedOriginPatterns(
                         "http://localhost:5500",
                         "http://127.0.0.1:5500",
+
+                        // Cloudflare
+                        "https://artvault.sripathiasish.workers.dev",
+
+                        // Old Netlify address (kept for reference)
                         "https://artvault-gallery.netlify.app",
                         "https://*.artvault-gallery.netlify.app"
                 )

@@ -1,3 +1,4 @@
+
 package com.artvault.artvaultbackend.service;
 
 import java.nio.charset.StandardCharsets;
@@ -36,7 +37,71 @@ public class UserService {
             String email,
             String password) {
 
-        // Check missing fields
+        validateRegistration(username, email, password);
+
+        username = username.trim();
+        email = email.trim().toLowerCase();
+
+        checkDuplicates(username, email);
+
+        User user = new User();
+
+        user.setUsername(username);
+        user.setEmail(email);
+        user.setPasswordHash(passwordEncoder.encode(password));
+        user.setRole("USER");
+
+        return userRepository.save(user);
+    }
+
+    // Creates an account using a password hash already stored
+    // in an approved payment request.
+    public User registerUserWithPasswordHash(
+            String username,
+            String email,
+            String passwordHash) {
+
+        if (username == null ||
+                email == null ||
+                passwordHash == null ||
+                passwordHash.isBlank()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Registration information is incomplete."
+            );
+        }
+
+        username = username.trim();
+        email = email.trim().toLowerCase();
+
+        validateUsername(username);
+        validateEmail(email);
+
+        if (passwordHash.length() > 255) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid password hash."
+            );
+        }
+
+        checkDuplicates(username, email);
+
+        User user = new User();
+
+        user.setUsername(username);
+        user.setEmail(email);
+        user.setPasswordHash(passwordHash);
+        user.setRole("USER");
+
+        return userRepository.save(user);
+    }
+
+    private void validateRegistration(
+            String username,
+            String email,
+            String password) {
+
         if (username == null ||
                 email == null ||
                 password == null) {
@@ -47,19 +112,43 @@ public class UserService {
             );
         }
 
-        username = username.trim();
-        email = email.trim().toLowerCase();
+        validateUsername(username.trim());
+        validateEmail(email.trim());
 
-        // Username validation
+        if (password.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Password cannot be empty."
+            );
+        }
+
+        if (password.length() < 8) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Password must contain at least 8 characters."
+            );
+        }
+
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Password is too long. Maximum supported length is 72 UTF-8 bytes."
+            );
+        }
+    }
+
+    private void validateUsername(String username) {
+
         if (!USERNAME_PATTERN.matcher(username).matches()) {
-
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Username must be 3-30 characters and contain only letters, numbers, dots or underscores."
             );
         }
+    }
 
-        // Email validation
+    private void validateEmail(String email) {
+
         if (!EMAIL_PATTERN.matcher(email).matches() ||
                 email.length() > 254) {
 
@@ -68,65 +157,22 @@ public class UserService {
                     "Please enter a valid email address."
             );
         }
+    }
 
-        // Password validation
-        if (password.isBlank()) {
+    private void checkDuplicates(String username, String email) {
 
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Password cannot be empty."
-            );
-        }
-
-        if (password.length() < 8) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Password must contain at least 8 characters."
-            );
-        }
-
-        // BCrypt supports passwords up to 72 UTF-8 bytes
-        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Password is too long. Maximum supported length is 72 UTF-8 bytes."
-            );
-        }
-
-        // Check duplicate username
         if (userRepository.existsByUsernameIgnoreCase(username)) {
-
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Username already exists."
             );
         }
 
-        // Check duplicate email
         if (userRepository.existsByEmailIgnoreCase(email)) {
-
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Email already exists."
             );
         }
-
-        // Create new user
-        User user = new User();
-
-        user.setUsername(username);
-        user.setEmail(email);
-
-        // Hash password using BCrypt
-        user.setPasswordHash(
-                passwordEncoder.encode(password)
-        );
-
-        // Every new account starts as a normal USER
-        user.setRole("USER");
-
-        return userRepository.save(user);
     }
 }

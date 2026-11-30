@@ -14,80 +14,111 @@ if (registerForm) {
 
         event.preventDefault();
 
-        // Get form values
         const username = document.getElementById("username").value.trim();
         const email = document.getElementById("email").value.trim();
         const password = document.getElementById("password").value;
-        const message = document.getElementById("formMessage");
+        const confirmPassword = document.getElementById("confirmPassword").value;
+        const upiTransactionId =
+            document.getElementById("upiTransactionId").value.trim();
 
-        // Basic frontend validation
-        if (!username || !email || !password) {
+        const message = document.getElementById("formMessage");
+        const submitButton = registerForm.querySelector('button[type="submit"]');
+
+        // Validate fields
+        if (!username || !email || !password ||
+            !confirmPassword || !upiTransactionId) {
+
             message.textContent = "Please fill in all fields.";
             return;
         }
 
-        message.textContent = "Creating your account...";
+        if (username.length < 3 || username.length > 30) {
+            message.textContent =
+                "Username must contain between 3 and 30 characters.";
+            return;
+        }
+
+        if (password.length < 8) {
+            message.textContent =
+                "Password must contain at least 8 characters.";
+            return;
+        }
+
+        if (password !== confirmPassword) {
+            message.textContent = "Passwords do not match.";
+            return;
+        }
+
+        if (new TextEncoder().encode(password).length > 72) {
+            message.textContent =
+                "Password is too long. Please use a shorter password.";
+            return;
+        }
+
+        if (upiTransactionId.length < 4) {
+            message.textContent =
+                "Please enter a valid UPI transaction ID.";
+            return;
+        }
+
+        message.textContent = "Submitting your payment request...";
+        submitButton.disabled = true;
 
         try {
 
-            // Send registration request to backend
-            const response = await fetch(`${API_URL}/api/auth/register`, {
+            const response = await fetch(
+                `${API_URL}/api/payments/request`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    credentials: "include",
 
-                method: "POST",
+                    body: JSON.stringify({
+                        username: username,
+                        email: email,
+                        password: password,
+                        upiTransactionId: upiTransactionId
+                    })
+                }
+            );
 
-                credentials: "include",
-
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify({
-                    username: username,
-                    email: email,
-                    password: password
-                })
-
-            });
-
-            // Read server response
             const responseText = await response.text();
 
             let data = {};
 
             try {
                 data = JSON.parse(responseText);
-            } catch (parseError) {
-                console.error("Could not parse server response:", responseText);
+            } catch (error) {
+                console.error("Server response:", responseText);
             }
 
-        // Handle server errors
-if (!response.ok) {
+            if (!response.ok) {
+                throw new Error(
+                    data.detail ||
+                    data.message ||
+                    data.error ||
+                    data.title ||
+                    `Request failed. Server returned ${response.status}.`
+                );
+            }
 
-    throw new Error(
-        data.detail ||
-        data.message ||
-        data.error ||
-        data.title ||
-        `Registration failed. Server returned ${response.status}.`
-    );
-
-}
-
-            // Registration successful
             message.textContent =
-                "Registration successful! Redirecting to login...";
+                "Payment request submitted! Your account will be created after admin verifies your ₹20 payment.";
 
-            // Redirect to login page
-            setTimeout(function () {
-                window.location.href = "login.html";
-            }, 1500);
+            registerForm.reset();
 
         } catch (error) {
 
-            console.error("Registration error:", error);
+            console.error("Payment request error:", error);
 
             message.textContent =
                 error.message || "Cannot connect to the server.";
+
+        } finally {
+
+            submitButton.disabled = false;
 
         }
 

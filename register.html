@@ -17,13 +17,14 @@
             <p class="intro">Give your creativity a place to shine.</p>
 
             <form id="registerForm" novalidate>
+
                 <label for="username">Username</label>
                 <input
                     id="username"
                     name="username"
                     type="text"
                     minlength="3"
-                    maxlength="24"
+                    maxlength="30"
                     autocomplete="username"
                     placeholder="Choose a username"
                     required
@@ -34,6 +35,7 @@
                     id="email"
                     name="email"
                     type="email"
+                    maxlength="254"
                     autocomplete="email"
                     placeholder="you@example.com"
                     required
@@ -61,9 +63,46 @@
                     required
                 >
 
-                <p id="formMessage" class="message" role="status" aria-live="polite"></p>
+                <div class="payment-section">
+                    <h2>Registration Fee</h2>
+                    <p class="payment-amount">₹20.00</p>
+                    <p>Pay the one-time registration fee using FamApp.</p>
 
-                <button type="submit">CREATE ACCOUNT</button>
+                    <div class="qr-container">
+                        <img
+                            src="famapp-qr.png"
+                            alt="ArtVault FamApp payment QR code"
+                        >
+                    </div>
+
+                    <p class="payment-instruction">
+                        Scan the QR code using FamApp and complete your ₹20 payment.
+                    </p>
+
+                    <label for="upiTransactionId">
+                        UPI Transaction ID
+                    </label>
+
+                    <input
+                        id="upiTransactionId"
+                        name="upiTransactionId"
+                        type="text"
+                        maxlength="100"
+                        placeholder="Enter your payment transaction ID"
+                        required
+                    >
+
+                    <p class="payment-note">
+                        Your account will be created only after an administrator
+                        verifies your payment.
+                    </p>
+                </div>
+
+                <p id="formMessage" class="message"
+                   role="status" aria-live="polite"></p>
+
+                <button type="submit">SUBMIT PAYMENT REQUEST</button>
+
             </form>
 
             <p class="switch">
@@ -71,14 +110,16 @@
                 <a href="login.html">Log in</a>
             </p>
 
-            <a class="back-link" href="index.html">← Back to welcome page</a>
+            <a class="back-link" href="index.html">
+                ← Back to welcome page
+            </a>
         </section>
     </main>
 
     <footer>
         © 2026 ArtVault | All rights reserved.
     </footer>
-
+    
     <script src="register.js"></script>
 
 </body>

@@ -678,6 +678,492 @@ if (refreshActivitiesButton) {
 
 }
 
+// =====================================
+// 11. PAYMENT REQUESTS
+// =====================================
+
+async function loadPaymentRequests() {
+    if (!paymentsTable) return;
+
+    paymentsTable.innerHTML = `
+        <tr>
+            <td colspan="7">Loading payment requests...</td>
+        </tr>
+    `;
+
+    try {
+        const response = await fetch(
+            `${API_URL}/api/payments/admin/requests`,
+            {
+                method: "GET",
+                credentials: "include"
+            }
+        );
+
+        if (response.status === 401) {
+            alert("Please log in again.");
+            window.location.href = "login.html";
+            return;
+        }
+
+        if (response.status === 403) {
+            alert("Admin access required!");
+            window.location.href = "dashboard.html";
+            return;
+        }
+
+        const result = await response.json().catch(() => []);
+
+        if (!response.ok) {
+            throw new Error(
+                result.detail ||
+                result.message ||
+                "Unable to load payment requests."
+            );
+        }
+
+        allPaymentRequests = Array.isArray(result) ? result : [];
+
+        displayPaymentRequests(allPaymentRequests);
+
+    } catch (error) {
+        console.error("Payment request loading error:", error);
+
+        paymentsTable.innerHTML = `
+            <tr>
+                <td colspan="7">
+                    Unable to load payment requests. Please try again.
+                </td>
+            </tr>
+        `;
+    }
+}
+
+
+// =====================================
+// DISPLAY PAYMENT REQUESTS
+// =====================================
+
+function displayPaymentRequests(requests) {
+    if (!paymentsTable) return;
+
+    paymentsTable.replaceChildren();
+
+    if (!requests.length) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+
+        cell.colSpan = 7;
+        cell.textContent = "No payment requests found.";
+
+        row.appendChild(cell);
+        paymentsTable.appendChild(row);
+
+        return;
+    }
+
+    requests.forEach(request => {
+        const row = document.createElement("tr");
+
+        const values = [
+            request.id ?? "-",
+            request.username || "-",
+            request.email || "-",
+            request.amount != null ? `₹${request.amount}` : "₹20.00",
+            request.upiTransactionId || "-",
+            request.status || "-"
+        ];
+
+        values.forEach(value => {
+            const cell = document.createElement("td");
+            cell.textContent = String(value);
+            row.appendChild(cell);
+        });
+
+        const actionCell = document.createElement("td");
+
+        const status = String(request.status || "").toUpperCase();
+
+        if (status === "PENDING") {
+
+            // APPROVE BUTTON
+            const approveButton = document.createElement("button");
+
+            approveButton.type = "button";
+            approveButton.textContent = "Approve";
+            approveButton.style.marginRight = "6px";
+
+            // REJECT BUTTON
+            const rejectButton = document.createElement("button");
+
+            rejectButton.type = "button";
+            rejectButton.textContent = "Reject";
+
+
+            // APPROVE PAYMENT
+            approveButton.addEventListener("click", async () => {
+
+                const verified = confirm(
+                    `Before approving ${request.username}, independently check your FamApp transaction history.\n\n` +
+                    `Confirm that you received exactly ₹20 and that the transaction/reference matches:\n` +
+                    `${request.upiTransactionId}\n\n` +
+                    `Do NOT approve based only on a screenshot or the user's claim.\n\n` +
+                    `Have you personally verified the payment in FamApp?`
+                );
+
+                if (!verified) return;
+
+                approveButton.disabled = true;
+                rejectButton.disabled = true;
+
+                try {
+                    const response = await fetch(
+                        `${API_URL}/api/payments/admin/${request.id}/approve`,
+                        {
+                            method: "POST",
+                            credentials: "include"
+                        }
+                    );
+
+                    const result = await response.json().catch(() => ({}));
+
+                    if (!response.ok) {
+                        throw new Error(
+                            result.detail ||
+                            result.message ||
+                            "Unable to approve payment request."
+                        );
+                    }
+
+                    alert(
+                        result.message ||
+                        "Payment verified and account approved."
+                    );
+
+                    await loadPaymentRequests();
+                    await loadUsers();
+                    await loadActivities();
+
+                } catch (error) {
+                    console.error("Payment approval error:", error);
+
+                    alert(error.message);
+
+                    approveButton.disabled = false;
+                    rejectButton.disabled = false;
+                }
+            });
+
+
+            // REJECT PAYMENT
+            rejectButton.addEventListener("click", async () => {
+
+                const confirmed = confirm(
+                    `Reject the payment request from ${request.username}?\n\n` +
+                    `Only reject after checking the payment details or if the request is invalid.`
+                );
+
+                if (!confirmed) return;
+
+                approveButton.disabled = true;
+                rejectButton.disabled = true;
+
+                try {
+                    const response = await fetch(
+                        `${API_URL}/api/payments/admin/${request.id}/reject`,
+                        {
+                            method: "POST",
+                            credentials: "include"
+                        }
+                    );
+
+                    const result = await response.json().catch(() => ({}));
+
+                    if (!response.ok) {
+                        throw new Error(
+                            result.detail ||
+                            result.message ||
+                            "Unable to reject payment request."
+                        );
+                    }
+
+                    alert(
+                        result.message ||
+                        "Payment request rejected."
+                    );
+
+                    await loadPaymentRequests();
+
+                } catch (error) {
+                    console.error("Payment rejection error:", error);
+
+                    alert(error.message);
+
+                    approveButton.disabled = false;
+                    rejectButton.disabled = false;
+                }
+            });
+
+            actionCell.append(approveButton, rejectButton);
+
+        } else {
+            actionCell.textContent = "No action available";
+        }
+
+        row.appendChild(actionCell);
+        paymentsTable.appendChild(row);
+    });
+}
+
+
+// =====================================
+// 11. PAYMENT REQUESTS
+// =====================================
+
+async function loadPaymentRequests() {
+    if (!paymentsTable) return;
+
+    paymentsTable.innerHTML = `
+        <tr>
+            <td colspan="7">Loading payment requests...</td>
+        </tr>
+    `;
+
+    try {
+        const response = await fetch(
+            `${API_URL}/api/payments/admin/requests`,
+            {
+                method: "GET",
+                credentials: "include"
+            }
+        );
+
+        if (response.status === 401) {
+            alert("Please log in again.");
+            window.location.href = "login.html";
+            return;
+        }
+
+        if (response.status === 403) {
+            alert("Admin access required!");
+            window.location.href = "dashboard.html";
+            return;
+        }
+
+        const result = await response.json().catch(() => []);
+
+        if (!response.ok) {
+            throw new Error(
+                result.detail ||
+                result.message ||
+                "Unable to load payment requests."
+            );
+        }
+
+        allPaymentRequests = Array.isArray(result) ? result : [];
+
+        displayPaymentRequests(allPaymentRequests);
+
+    } catch (error) {
+        console.error("Payment request loading error:", error);
+
+        paymentsTable.innerHTML = `
+            <tr>
+                <td colspan="7">
+                    Unable to load payment requests. Please try again.
+                </td>
+            </tr>
+        `;
+    }
+}
+
+
+// =====================================
+// DISPLAY PAYMENT REQUESTS
+// =====================================
+
+function displayPaymentRequests(requests) {
+    if (!paymentsTable) return;
+
+    paymentsTable.replaceChildren();
+
+    if (!requests.length) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+
+        cell.colSpan = 7;
+        cell.textContent = "No payment requests found.";
+
+        row.appendChild(cell);
+        paymentsTable.appendChild(row);
+
+        return;
+    }
+
+    requests.forEach(request => {
+        const row = document.createElement("tr");
+
+        const values = [
+            request.id ?? "-",
+            request.username || "-",
+            request.email || "-",
+            request.amount != null ? `₹${request.amount}` : "₹20.00",
+            request.upiTransactionId || "-",
+            request.status || "-"
+        ];
+
+        values.forEach(value => {
+            const cell = document.createElement("td");
+            cell.textContent = String(value);
+            row.appendChild(cell);
+        });
+
+        const actionCell = document.createElement("td");
+
+        const status = String(request.status || "").toUpperCase();
+
+        if (status === "PENDING") {
+
+            // APPROVE BUTTON
+            const approveButton = document.createElement("button");
+
+            approveButton.type = "button";
+            approveButton.textContent = "Approve";
+            approveButton.style.marginRight = "6px";
+
+            // REJECT BUTTON
+            const rejectButton = document.createElement("button");
+
+            rejectButton.type = "button";
+            rejectButton.textContent = "Reject";
+
+
+            // APPROVE PAYMENT
+            approveButton.addEventListener("click", async () => {
+
+                const verified = confirm(
+                    `Before approving ${request.username}, independently check your FamApp transaction history.\n\n` +
+                    `Confirm that you received exactly ₹20 and that the transaction/reference matches:\n` +
+                    `${request.upiTransactionId}\n\n` +
+                    `Do NOT approve based only on a screenshot or the user's claim.\n\n` +
+                    `Have you personally verified the payment in FamApp?`
+                );
+
+                if (!verified) return;
+
+                approveButton.disabled = true;
+                rejectButton.disabled = true;
+
+                try {
+                    const response = await fetch(
+                        `${API_URL}/api/payments/admin/${request.id}/approve`,
+                        {
+                            method: "POST",
+                            credentials: "include"
+                        }
+                    );
+
+                    const result = await response.json().catch(() => ({}));
+
+                    if (!response.ok) {
+                        throw new Error(
+                            result.detail ||
+                            result.message ||
+                            "Unable to approve payment request."
+                        );
+                    }
+
+                    alert(
+                        result.message ||
+                        "Payment verified and account approved."
+                    );
+
+                    await loadPaymentRequests();
+                    await loadUsers();
+                    await loadActivities();
+
+                } catch (error) {
+                    console.error("Payment approval error:", error);
+
+                    alert(error.message);
+
+                    approveButton.disabled = false;
+                    rejectButton.disabled = false;
+                }
+            });
+
+
+            // REJECT PAYMENT
+            rejectButton.addEventListener("click", async () => {
+
+                const confirmed = confirm(
+                    `Reject the payment request from ${request.username}?\n\n` +
+                    `Only reject after checking the payment details or if the request is invalid.`
+                );
+
+                if (!confirmed) return;
+
+                approveButton.disabled = true;
+                rejectButton.disabled = true;
+
+                try {
+                    const response = await fetch(
+                        `${API_URL}/api/payments/admin/${request.id}/reject`,
+                        {
+                            method: "POST",
+                            credentials: "include"
+                        }
+                    );
+
+                    const result = await response.json().catch(() => ({}));
+
+                    if (!response.ok) {
+                        throw new Error(
+                            result.detail ||
+                            result.message ||
+                            "Unable to reject payment request."
+                        );
+                    }
+
+                    alert(
+                        result.message ||
+                        "Payment request rejected."
+                    );
+
+                    await loadPaymentRequests();
+
+                } catch (error) {
+                    console.error("Payment rejection error:", error);
+
+                    alert(error.message);
+
+                    approveButton.disabled = false;
+                    rejectButton.disabled = false;
+                }
+            });
+
+            actionCell.append(approveButton, rejectButton);
+
+        } else {
+            actionCell.textContent = "No action available";
+        }
+
+        row.appendChild(actionCell);
+        paymentsTable.appendChild(row);
+    });
+}
+
+
+// =====================================
+// REFRESH PAYMENT REQUESTS
+// =====================================
+
+if (refreshPaymentsButton) {
+    refreshPaymentsButton.addEventListener(
+        "click",
+        loadPaymentRequests
+    );
+}
 
 // =====================================
 // 11. ADMIN LOGOUT
@@ -720,3 +1206,4 @@ if (logoutButton) {
 loadUsers();
 loadDrawings();
 loadActivities();
+loadPaymentRequests();
