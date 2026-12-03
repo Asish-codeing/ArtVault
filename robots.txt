@@ -1,4 +1,16 @@
+# =====================================
+# ARTVAULT - ROBOTS.TXT
+# Official website: ArtVault
+# =====================================
+
+# Allow all search engine crawlers
 User-agent: *
 Allow: /
 
-Sitemap: https://artvault-gallery.netlify.app/sitemap.xml
+# Block private and administrative pages
+Disallow: /admin.html
+Disallow: /dashboard.html
+Disallow: /api/
+
+# Sitemap location
+Sitemap: https://artvault.sripathiasish.workers.dev/sitemap.xml
