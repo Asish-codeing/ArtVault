@@ -4,52 +4,98 @@
 
 <head>
 
-    <!-- Google Search Console Verification -->
+    <!-- ================================== -->
+    <!-- GOOGLE SEARCH CONSOLE VERIFICATION -->
+    <!-- ================================== -->
+
     <meta name="google-site-verification"
         content="7E6f7Dz_tWU4Wr39Cn_OciqSOc5sI_xzt_w1V66Aq8o">
 
-    <!-- Basic SEO -->
+
+    <!-- ================================== -->
+    <!-- BASIC META INFORMATION -->
+    <!-- ================================== -->
+
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
 
     <title>ArtVault | Anime Art & Drawing Community</title>
 
     <meta name="description"
-        content="Join ArtVault, an anime-inspired art-sharing community. Discover amazing anime drawings, share your artwork, connect with artists and showcase your creativity.">
+        content="Welcome to ArtVault, an anime-inspired art-sharing community. Discover amazing anime drawings, upload your artwork, explore artists' creations and showcase your creativity.">
+
+    <meta name="keywords"
+        content="ArtVault, Art Vault, anime art, anime drawings, drawing community, online art gallery, digital art, manga art, artists community">
 
     <meta name="author" content="Asish">
+
     <meta name="robots" content="index, follow">
+
     <meta name="theme-color" content="#10091f">
 
-    <!-- Canonical URL -->
+
+    <!-- ================================== -->
+    <!-- CANONICAL URL -->
+    <!-- ================================== -->
+
     <link rel="canonical"
         href="https://artvault.sripathiasish.workers.dev/">
 
-    <!-- Open Graph SEO -->
+
+    <!-- ================================== -->
+    <!-- GOOGLE WEBSITE STRUCTURED DATA -->
+    <!-- ================================== -->
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "ArtVault",
+        "alternateName": [
+            "ArtVault Anime Art Community",
+            "Art Vault"
+        ],
+        "url": "https://artvault.sripathiasish.workers.dev/"
+    }
+    </script>
+
+
+    <!-- ================================== -->
+    <!-- OPEN GRAPH / SOCIAL MEDIA SEO -->
+    <!-- ================================== -->
+
+    <meta property="og:type" content="website">
+
+    <meta property="og:site_name"
+        content="ArtVault">
+
     <meta property="og:title"
         content="ArtVault | Anime Art & Drawing Community">
 
     <meta property="og:description"
-        content="Discover, share and explore amazing anime artwork. Join the ArtVault creative community.">
-
-    <meta property="og:type" content="website">
+        content="Enter ArtVault, a creative anime art-sharing community. Upload drawings, explore artwork and connect with artists.">
 
     <meta property="og:url"
         content="https://artvault.sripathiasish.workers.dev/">
 
-    <meta property="og:site_name" content="ArtVault">
+    <meta property="og:locale"
+        content="en_US">
 
-    <meta property="og:locale" content="en_US">
-
-    <!-- Correct Logo Image -->
     <meta property="og:image"
         content="https://artvault.sripathiasish.workers.dev/artvault-logo.png.jpeg">
 
     <meta property="og:image:alt"
-        content="ArtVault anime art-sharing community logo">
+        content="Official ArtVault logo">
 
-    <!-- Twitter / X Preview -->
-    <meta name="twitter:card" content="summary_large_image">
+
+    <!-- ================================== -->
+    <!-- TWITTER / X SEO -->
+    <!-- ================================== -->
+
+    <meta name="twitter:card"
+        content="summary_large_image">
 
     <meta name="twitter:title"
         content="ArtVault | Anime Art Community">
@@ -61,24 +107,48 @@
         content="https://artvault.sripathiasish.workers.dev/artvault-logo.png.jpeg">
 
     <meta name="twitter:image:alt"
-        content="ArtVault logo">
+        content="Official ArtVault logo">
 
-    <!-- Website CSS -->
+
+    <!-- ================================== -->
+    <!-- FAVICON -->
+    <!-- ================================== -->
+
+    <link rel="icon"
+        href="/artvault-logo.png.jpeg"
+        type="image/jpeg">
+
+    <link rel="apple-touch-icon"
+        href="/artvault-logo.png.jpeg">
+
+
+    <!-- ================================== -->
+    <!-- WEBSITE CSS -->
+    <!-- ================================== -->
+
     <link rel="stylesheet" href="style.css">
-    <fevicon rel="icon" href="artvault-logo.png.jpeg" type="image/png">
 
 </head>
+
 
 <body>
 
     <main class="main">
 
-        <!-- Background -->
-        <div class="background" aria-hidden="true"></div>
 
-        <div class="particles" aria-hidden="true"></div>
+        <!-- BACKGROUND -->
 
-        <!-- Navigation -->
+        <div class="background"
+            aria-hidden="true">
+        </div>
+
+        <div class="particles"
+            aria-hidden="true">
+        </div>
+
+
+        <!-- NAVIGATION -->
+
         <nav class="navbar">
 
             <a class="logo" href="#home">
@@ -97,7 +167,9 @@
 
         </nav>
 
-        <!-- Homepage Hero Section -->
+
+        <!-- HOMEPAGE HERO SECTION -->
+
         <section class="hero" id="home">
 
             <div id="welcomeScreen">
@@ -107,13 +179,17 @@
                 </p>
 
                 <h1 class="welcome">
+
                     WELCOME TO<br>
+
                     <span>ARTVAULT</span>
+
                 </h1>
 
                 <p class="subtitle">
                     Where Every Drawing Tells a Story.
                 </p>
+
 
                 <button
                     class="enter-button"
@@ -121,9 +197,11 @@
                     type="button">
 
                     ENTER THE WORLD
+
                     <span aria-hidden="true">→</span>
 
                 </button>
+
 
                 <p class="bottom-text">
                     A WORLD CREATED BY IMAGINATION
@@ -131,17 +209,24 @@
 
             </div>
 
-            <!-- Entered Content -->
-            <div class="entered-content hidden" id="enteredScreen">
+
+            <!-- ENTERED CONTENT -->
+
+            <div class="entered-content hidden"
+                id="enteredScreen">
 
                 <h2>
+
                     YOUR STORY<br>
+
                     <span>BEGINS HERE</span>
+
                 </h2>
 
                 <p>
                     Welcome to the ArtVault community.
                 </p>
+
 
                 <div class="action-buttons">
 
@@ -159,41 +244,70 @@
 
         </section>
 
-        <!-- About ArtVault Section -->
+
+        <!-- ABOUT ARTVAULT SECTION -->
+
         <section class="about-section" id="about">
 
-            <h2>ABOUT <span>ARTVAULT</span></h2>
+            <h2>
+                ABOUT <span>ARTVAULT</span>
+            </h2>
+
 
             <p>
-                ArtVault is an anime-inspired online art-sharing community
-                created for artists and creative minds.
+
+                ArtVault is an anime-inspired online
+                art-sharing community created for
+                artists and creative minds.
+
             </p>
 
-            <p>
-                Share your drawings, explore artwork from other artists,
-                connect with the creative community and showcase your talent.
-            </p>
 
             <p>
-                Every artist has a story. At ArtVault, every drawing
+
+                Share your drawings, explore artwork
+                from other artists, connect with the
+                creative community and showcase your talent.
+
+            </p>
+
+
+            <p>
+
+                Every artist has a story.
+                At ArtVault, every drawing
                 gets a place to shine.
+
             </p>
+
 
             <a href="register.html">
+
                 JOIN THE ARTVAULT COMMUNITY
+
             </a>
 
         </section>
 
-        <!-- Footer -->
+
+        <!-- FOOTER -->
+
         <footer>
-            © 2026 ARTVAULT | CREATED BY ASISH. All rights reserved.
+
+            © 2026 ARTVAULT |
+            CREATED BY ASISH.
+            All rights reserved.
+
         </footer>
+
 
     </main>
 
-    <!-- Homepage JavaScript -->
+
+    <!-- HOMEPAGE JAVASCRIPT -->
+
     <script src="script.js"></script>
+
 
 </body>
 
