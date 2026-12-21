@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.artvault.app",
+      "sha256_cert_fingerprints": [
+        "9D:99:E2:49:1B:17:1C:E5:5D:53:6F:9C:C3:60:07:08:39:C1:4B:FD:C0:86:31:2B:1E:36:FA:2A:F5:B9:FB:CC"
+      ]
+    }
+  }
+]
