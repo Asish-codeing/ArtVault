@@ -3,7 +3,7 @@
   "name": "ArtVault - Anime Art & Drawing Community",
   "short_name": "ArtVault",
   "description": "Discover, share and explore anime artwork with the ArtVault creative community.",
-  "start_url": "/",
+  "start_url": "/android.html?source=android",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
