@@ -6,6 +6,8 @@ const API_URL =
         ? "http://localhost:8080"
         : "https://artvault-production-428cc489.up.railway.app";
 
+    const isAndroidApp = new URLSearchParams(window.location.search).get("source") === "android";
+    const loginPage = isAndroidApp ? "android.html" : "login.html";
     const usernameElement = document.getElementById("username");
     const logoutButton = document.getElementById("logoutButton");
     const adminPanelButton = document.getElementById("adminPanelButton");
@@ -33,7 +35,7 @@ const API_URL =
             });
 
             if (response.status === 401) {
-                window.location.href = "login.html";
+                window.location.href = loginPage;
                 return false;
             }
 
@@ -87,7 +89,7 @@ const API_URL =
                 adminPanelButton.style.display = "block";
 
                 adminPanelButton.addEventListener("click", function () {
-                    window.location.href = "admin.html";
+                    window.location.href = isAndroidApp ? "admin.html?source=android" : "admin.html";
                 });
 
             } else {
@@ -196,7 +198,7 @@ const API_URL =
                         const result = await response.json().catch(() => ({}));
 
                         if (response.status === 401) {
-                            window.location.href = "login.html";
+                            window.location.href = loginPage;
                             return;
                         }
 
@@ -396,7 +398,7 @@ const API_URL =
             });
 
             if (response.status === 401) {
-                window.location.href = "login.html";
+                window.location.href = loginPage;
                 return;
             }
 
@@ -532,7 +534,7 @@ const API_URL =
                     uploadMessage.style.color = "#ff4f6d";
 
                     setTimeout(function () {
-                        window.location.href = "login.html";
+                        window.location.href = loginPage;
                     }, 1500);
 
                     return;
@@ -592,7 +594,7 @@ const API_URL =
                     throw new Error("Logout failed.");
                 }
 
-                window.location.href = "login.html";
+                window.location.href = loginPage;
 
             } catch (error) {
 
