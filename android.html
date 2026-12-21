@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#10091f">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>ArtVault | Member Login</title>
+    <link rel="stylesheet" href="login.css">
+</head>
+<body>
+    <main class="auth-page">
+        <a class="brand" href="android.html">ART<span>VAULT</span></a>
+        <section class="auth-card">
+            <p class="eyebrow">ARTVAULT ANDROID</p>
+            <h1>Welcome back</h1>
+            <p class="intro">Log in with your existing ArtVault membership to explore and share artwork.</p>
+            <form id="loginForm" novalidate>
+                <label for="identity">Username or email</label>
+                <input id="identity" name="identity" type="text" autocomplete="username" placeholder="Your username or email" required>
+                <label for="password">Password</label>
+                <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required>
+                <p id="formMessage" class="message" role="status" aria-live="polite"></p>
+                <button type="submit">LOG IN</button>
+            </form>
+            <p class="switch">Already a member? Sign in with your ArtVault account.</p>
+        </section>
+    </main>
+    <footer>© 2026 ArtVault | All rights reserved.</footer>
+    <script src="login.js"></script>
+</body>
+</html>
