@@ -1,0 +1,32 @@
+{
+  "id": "/",
+  "name": "ArtVault | Anime Art & Drawing Community",
+  "short_name": "ArtVault",
+  "description": "Discover anime artwork, share drawings and connect with artists.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#10091f",
+  "theme_color": "#10091f",
+  "icons": [
+    {
+      "src": "/artvault-logo.png.jpeg",
+      "sizes": "any",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Explore Art / My Gallery",
+      "short_name": "My Gallery",
+      "url": "/dashboard.html"
+    },
+    {
+      "name": "Login",
+      "short_name": "Login",
+      "url": "/login.html"
+    }
+  ]
+}
