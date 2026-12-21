@@ -4,6 +4,7 @@ const API_URL =
         ? "http://localhost:8080"
         : "https://artvault-production-428cc489.up.railway.app";
 
+const isAndroidApp = new URLSearchParams(window.location.search).get("source") === "android";
 const loginForm = document.getElementById("loginForm");
 const formMessage = document.getElementById("formMessage");
 
@@ -46,9 +47,9 @@ loginForm.addEventListener("submit", async function (event) {
 
         setTimeout(function () {
             if (data.role === "ADMIN") {
-                window.location.href = "admin.html";
+                window.location.href = isAndroidApp ? "admin.html?source=android" : "admin.html";
             } else {
-                window.location.href = "dashboard.html";
+                window.location.href = isAndroidApp ? "dashboard.html?source=android" : "dashboard.html";
             }
         }, 1000);
 
