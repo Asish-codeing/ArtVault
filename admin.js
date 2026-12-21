@@ -6,6 +6,11 @@ const API_URL =
 const isAndroidApp = new URLSearchParams(window.location.search).get("source") === "android";
 const loginPage = isAndroidApp ? "android.html?source=android" : "login.html";
 const dashboardPage = isAndroidApp ? "dashboard.html?source=android" : "dashboard.html";
+
+if (isAndroidApp) {
+    document.getElementById("payments")?.setAttribute("hidden", "");
+    document.querySelector('a[href="#payments"]')?.setAttribute("hidden", "");
+}
 // =====================================
 // ELEMENTS
 // =====================================
@@ -1213,4 +1218,6 @@ if (logoutButton) {
 loadUsers();
 loadDrawings();
 loadActivities();
-loadPaymentRequests();
+if (!isAndroidApp) {
+    loadPaymentRequests();
+}
