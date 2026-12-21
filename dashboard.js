@@ -7,7 +7,7 @@ const API_URL =
         : "https://artvault-production-428cc489.up.railway.app";
 
     const isAndroidApp = new URLSearchParams(window.location.search).get("source") === "android";
-    const loginPage = isAndroidApp ? "android.html" : "login.html";
+    const loginPage = isAndroidApp ? "android.html?source=android" : "login.html";
     const usernameElement = document.getElementById("username");
     const logoutButton = document.getElementById("logoutButton");
     const adminPanelButton = document.getElementById("adminPanelButton");
