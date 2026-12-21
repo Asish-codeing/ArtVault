@@ -25,6 +25,7 @@ import jakarta.servlet.http.HttpSession;
         "http://localhost:5500",
         "http://127.0.0.1:5500",
         "https://artvault-gallery.netlify.app",
+        "https://artvault.sripathiasish.workers.dev",
         "https://9hlzj8hp-5500.inc1.devtunnels.ms"
     },
     allowCredentials = "true"
