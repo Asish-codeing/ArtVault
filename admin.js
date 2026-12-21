@@ -4,7 +4,7 @@ const API_URL =
         ? "http://localhost:8080"
         : "https://artvault-production-428cc489.up.railway.app";
 const isAndroidApp = new URLSearchParams(window.location.search).get("source") === "android";
-const loginPage = isAndroidApp ? "android.html" : "login.html";
+const loginPage = isAndroidApp ? "android.html?source=android" : "login.html";
 const dashboardPage = isAndroidApp ? "dashboard.html?source=android" : "dashboard.html";
 // =====================================
 // ELEMENTS
