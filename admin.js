@@ -3,6 +3,9 @@ const API_URL =
     window.location.hostname === "127.0.0.1"
         ? "http://localhost:8080"
         : "https://artvault-production-428cc489.up.railway.app";
+const isAndroidApp = new URLSearchParams(window.location.search).get("source") === "android";
+const loginPage = isAndroidApp ? "android.html" : "login.html";
+const dashboardPage = isAndroidApp ? "dashboard.html?source=android" : "dashboard.html";
 // =====================================
 // ELEMENTS
 // =====================================
@@ -49,13 +52,13 @@ async function loadUsers() {
 
         if (response.status === 401) {
             alert("Please log in first.");
-            window.location.href = "login.html";
+            window.location.href = loginPage;
             return;
         }
 
         if (response.status === 403) {
             alert("Admin access required!");
-            window.location.href = "dashboard.html";
+            window.location.href = dashboardPage;
             return;
         }
 
@@ -330,13 +333,13 @@ async function loadDrawings() {
 
         if (response.status === 401) {
             alert("Please log in first.");
-            window.location.href = "login.html";
+            window.location.href = loginPage;
             return;
         }
 
         if (response.status === 403) {
             alert("Admin access required!");
-            window.location.href = "dashboard.html";
+            window.location.href = dashboardPage;
             return;
         }
 
@@ -449,7 +452,7 @@ function displayDrawings(drawings) {
 
                 if (response.status === 401) {
                     alert("Please log in again.");
-                    window.location.href = "login.html";
+                    window.location.href = loginPage;
                     return;
                 }
 
@@ -567,13 +570,13 @@ async function loadActivities() {
 
         if (response.status === 401) {
             alert("Please log in again.");
-            window.location.href = "login.html";
+            window.location.href = loginPage;
             return;
         }
 
         if (response.status === 403) {
             alert("Admin access required!");
-            window.location.href = "dashboard.html";
+            window.location.href = dashboardPage;
             return;
         }
 
@@ -706,13 +709,13 @@ async function loadPaymentRequests() {
 
         if (response.status === 401) {
             alert("Please log in again.");
-            window.location.href = "login.html";
+            window.location.href = loginPage;
             return;
         }
 
         if (response.status === 403) {
             alert("Admin access required!");
-            window.location.href = "dashboard.html";
+            window.location.href = dashboardPage;
             return;
         }
 
@@ -944,13 +947,13 @@ async function loadPaymentRequests() {
 
         if (response.status === 401) {
             alert("Please log in again.");
-            window.location.href = "login.html";
+            window.location.href = loginPage;
             return;
         }
 
         if (response.status === 403) {
             alert("Admin access required!");
-            window.location.href = "dashboard.html";
+            window.location.href = dashboardPage;
             return;
         }
 
@@ -1188,7 +1191,7 @@ if (logoutButton) {
                 throw new Error("Logout failed.");
             }
 
-            window.location.href = "login.html";
+            window.location.href = loginPage;
 
         } catch (error) {
 
