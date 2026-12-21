@@ -1,14 +1,9 @@
-// Welcome screen interaction for ArtVault.
-"use strict";
+[object Object]
 
-const enterButton = document.getElementById("enterButton");
-const welcomeScreen = document.getElementById("welcomeScreen");
-const enteredScreen = document.getElementById("enteredScreen");
-
-if (enterButton && welcomeScreen && enteredScreen) {
-  enterButton.addEventListener("click", () => {
-    welcomeScreen.classList.add("hidden");
-    enteredScreen.classList.remove("hidden");
-    enteredScreen.classList.add("show");
+// Register the service worker so ArtVault can be installed as a PWA and used by TWA.
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js", { scope: "/" })
+      .catch((error) => console.error("ArtVault service worker registration failed:", error));
   });
 }
