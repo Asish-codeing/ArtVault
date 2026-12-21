@@ -1,7 +1,8 @@
-const CACHE_NAME = "artvault-pwa-v1";
+const CACHE_NAME = "artvault-pwa-v2";
 const APP_SHELL = [
   "/",
   "/index.html",
+  "/android.html",
   "/style.css",
   "/script.js",
   "/artvault-logo.png.jpeg",
