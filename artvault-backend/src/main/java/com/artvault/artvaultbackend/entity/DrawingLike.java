@@ -5,19 +5,19 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "artvault_drawing_likes",
-    uniqueConstraints = @UniqueConstraint(columnNames = {"drawingId", "userId"}))
+    uniqueConstraints = @UniqueConstraint(columnNames = {"drawing_id", "user_id"}))
 public class DrawingLike {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
+    @Column(name = "drawing_id", nullable = false)
     private Long drawingId;
 
-    @Column(nullable = false)
+    @Column(name = "user_id", nullable = false)
     private Long userId;
 
-    @Column(nullable = false, updatable = false)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
     public DrawingLike() {}
