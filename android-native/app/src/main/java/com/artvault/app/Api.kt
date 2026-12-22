@@ -18,6 +18,8 @@ import java.net.CookiePolicy
 const val API_BASE = "https://artvault-backend-w0nl.onrender.com/"
 
 data class LoginBody(val identity: String, val password: String)
+data class PaymentSubmission(val username: String, val email: String, val password: String, val upiTransactionId: String)
+data class PaymentRequestResult(val id: Long, val username: String, val email: String, val amount: String?, val status: String, val submittedAt: String?)
 data class LoginResult(val message: String?, val username: String?, val role: String?)
 data class CurrentUser(val userId: Long, val username: String)
 data class Drawing(
@@ -84,6 +86,8 @@ private class PersistentCookieJar(context: Context) : CookieJar {
 }
 
 interface ArtVaultApi {
+    @POST("api/payments/request")
+    suspend fun submitPaymentRequest(@Body body: PaymentSubmission): PaymentRequestResult
     @POST("api/auth/login")
     suspend fun login(@Body body: LoginBody): LoginResult
     @GET("api/auth/me")
