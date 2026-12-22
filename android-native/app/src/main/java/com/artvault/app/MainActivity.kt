@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -35,6 +36,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush as UiBrush
@@ -321,17 +323,33 @@ private fun ExploreScreen(api: ArtVaultApi, drawings: List<Drawing>, username: S
 
 @Composable
 private fun DrawingCard(api: ArtVaultApi, drawing: Drawing, onClick: () -> Unit) {
-    var pressed by remember { mutableStateOf(false) }
+    var tiltX by remember { mutableFloatStateOf(0f) }
+    var tiltY by remember { mutableFloatStateOf(0f) }
     var likeStatus by remember { mutableStateOf<LikeStatus?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(drawing.id) {
         runCatching { api.likeStatus(drawing.id) }.onSuccess { likeStatus = it }
     }
-    val elevation by animateFloatAsState(if (pressed) 2f else 12f, label = "cardDepth")
+    val animatedX by animateFloatAsState(tiltX, label = "cardTiltX")
+    val animatedY by animateFloatAsState(tiltY, label = "cardTiltY")
+    val elevation by animateFloatAsState(if (tiltX != 0f || tiltY != 0f) 20f else 10f, label = "cardDepth")
     Column(
-        Modifier.fillMaxWidth().shadow(elevation.dp, RoundedCornerShape(23.dp)).clip(RoundedCornerShape(23.dp))
-            .background(Panel).border(1.dp, Violet.copy(alpha = .18f), RoundedCornerShape(23.dp))
-            .clickable { onClick() }
+        Modifier.fillMaxWidth().graphicsLayer {
+            rotationX = animatedX
+            rotationY = animatedY
+            cameraDistance = 18f * density
+        }.shadow(elevation.dp, RoundedCornerShape(23.dp)).clip(RoundedCornerShape(23.dp))
+            .background(Panel).border(1.dp, Violet.copy(alpha = .22f), RoundedCornerShape(23.dp))
+            .pointerInput(Unit) {
+                detectTapGestures(onPress = { point ->
+                    tiltX = ((point.y / size.height) - .5f) * -9f
+                    tiltY = ((point.x / size.width) - .5f) * 9f
+                    tryAwaitRelease()
+                    tiltX = 0f
+                    tiltY = 0f
+                    onClick()
+                })
+            }
     ) {
         AsyncImage(model = drawing.imageUrl, contentDescription = drawing.title, modifier = Modifier.fillMaxWidth().height(230.dp), contentScale = ContentScale.Crop)
         Column(Modifier.padding(16.dp)) {
@@ -428,7 +446,8 @@ private fun MangaWorkspace() {
     var current by remember { mutableStateOf(listOf<Offset>()) }
     var brushWidth by remember { mutableFloatStateOf(4f) }
     var colorIndex by remember { mutableIntStateOf(0) }
-    val colors = listOf(Color.White, Color(0xFFB58AFF), Color(0xFF72E3E9), Color(0xFFFF8D9C))
+    var eraser by remember { mutableStateOf(false) }
+    val colors = listOf(Color(0xFF211A2B), Color(0xFFB58AFF), Color(0xFF72E3E9), Color(0xFFFF8D9C))
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         Text("MANGA STUDIO", color = Cyan, fontSize = 10.sp, letterSpacing = 3.sp)
         Text("Draw your next panel.", fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
@@ -438,15 +457,16 @@ private fun MangaWorkspace() {
             Slider(brushWidth, { brushWidth = it }, valueRange = 1f..14f, modifier = Modifier.weight(1f))
             Text("${brushWidth.toInt()} px", color = Cyan, fontSize = 10.sp)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.padding(bottom = 12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             colors.forEachIndexed { index, color ->
                 Box(Modifier.size(27.dp).clip(CircleShape).background(color).border(if (index == colorIndex) 3.dp else 1.dp, if (index == colorIndex) Violet else Muted, CircleShape).clickable { colorIndex = index })
             }
+            TextButton(onClick = { eraser = !eraser }) { Text(if (eraser) "PEN" else "ERASER", color = Cyan) }
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { strokes.clear(); current = emptyList() }) { Text("CLEAR", color = Color(0xFFFF8D9C)) }
         }
         Canvas(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(16.dp)).background(Color(0xFFF8F5F0))
-            .pointerInput(brushWidth, colorIndex) {
+            .pointerInput(brushWidth, colorIndex, eraser) {
                 detectDragGestures(onDragStart = { current = listOf(it) }, onDrag = { change, _ ->
                     current = current + change.position
                 }, onDragEnd = { if (current.isNotEmpty()) strokes.add(current); current = emptyList() })
@@ -455,7 +475,7 @@ private fun MangaWorkspace() {
             all.forEach { points ->
                 if (points.size > 1) {
                     val path = Path().apply { moveTo(points.first().x, points.first().y); points.drop(1).forEach { lineTo(it.x, it.y) } }
-                    drawPath(path, colors[colorIndex], style = Stroke(width = brushWidth, cap = StrokeCap.Round))
+                    drawPath(path, if (eraser) Color(0xFFF8F5F0) else colors[colorIndex], style = Stroke(width = brushWidth * if (eraser) 3f else 1f, cap = StrokeCap.Round))
                 }
             }
             for (x in 1..2) drawLine(Color(0xFFDAD3C9), Offset(size.width * x / 3f, 0f), Offset(size.width * x / 3f, size.height), 1f)
