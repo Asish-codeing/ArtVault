@@ -270,11 +270,12 @@ private fun BrandMark() {
 
 @Composable
 private fun LoginScreen(
-    message: String,
+    initialMessage: String,
     onLogin: (String, String) -> Unit,
     onRegister: (String, String, String, String) -> Unit
 ) {
     var registering by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf(initialMessage) }
     var identity by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
