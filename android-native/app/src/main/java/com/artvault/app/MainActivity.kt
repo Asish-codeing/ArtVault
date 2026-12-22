@@ -289,8 +289,7 @@ private fun LoginScreen(
             Text("✦  THE ARTISTS' SANCTUARY", color = Cyan, fontSize = 10.sp, letterSpacing = 3.sp)
             Spacer(Modifier.height(14.dp))
             BrandMark()
-            Text(if (registering) "Your creative
-journey starts here." else "Every frame has\na story.", fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 20.dp))
+            Text(if (registering) "Your creative\njourney starts here." else "Every frame has\na story.", fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 20.dp))
             Text(if (registering) "Request your ArtVault membership." else "Sign in to explore the community.", color = Muted, modifier = Modifier.padding(top = 9.dp, bottom = 22.dp))
             Column(Modifier.clip(RoundedCornerShape(26.dp)).background(Panel.copy(alpha = .96f)).border(1.dp, Violet.copy(alpha = .28f), RoundedCornerShape(26.dp)).padding(20.dp)) {
                 if (registering) {
