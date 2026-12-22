@@ -513,6 +513,7 @@ private fun BottomBar(route: String, isAdmin: Boolean, onSelect: (String) -> Uni
         NavigationBarItem(selected = route == "explore", onClick = { onSelect("explore") }, icon = { Icon(Icons.Default.Explore, null) }, label = { Text("Explore") })
         NavigationBarItem(selected = route == "gallery", onClick = { onSelect("gallery") }, icon = { Icon(Icons.Default.Collections, null) }, label = { Text("Gallery") })
         NavigationBarItem(selected = route == "create", onClick = { onSelect("create") }, icon = { Icon(Icons.Default.Brush, null) }, label = { Text("Manga") })
+        NavigationBarItem(selected = false, onClick = onUpload, icon = { Icon(Icons.Default.Upload, null) }, label = { Text("Upload") })
         if (isAdmin) NavigationBarItem(selected = route == "admin", onClick = { onSelect("admin") }, icon = { Icon(Icons.Default.Collections, null) }, label = { Text("Admin") })
         NavigationBarItem(selected = route == "profile", onClick = { onSelect("profile") }, icon = { Icon(Icons.Default.Add, null) }, label = { Text("Profile") })
     }
