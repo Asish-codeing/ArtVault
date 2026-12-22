@@ -15,7 +15,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.*
 import java.net.CookiePolicy
 
-const val API_BASE = "https://artvault-production-428cc489.up.railway.app/"
+const val API_BASE = "https://artvault-backend-w0nl.onrender.com/"
 
 data class LoginBody(val identity: String, val password: String)
 data class LoginResult(val message: String?, val username: String?, val role: String?)
