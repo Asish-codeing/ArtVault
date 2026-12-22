@@ -15,6 +15,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -174,6 +176,20 @@ private fun ArtVaultApp() {
                                 message = e.message?.substringAfter(": ") ?: "Could not sign in. Check your connection and details."
                             } finally { loading = false }
                         }
+                    },
+                    onRegister = { username, email, password, transactionId ->
+                        (context as? ComponentActivity)?.lifecycleScope?.launch {
+                            loading = true
+                            message = ""
+                            try {
+                                val result = withContext(Dispatchers.IO) {
+                                    api.submitPaymentRequest(PaymentSubmission(username.trim(), email.trim(), password, transactionId.trim()))
+                                }
+                                message = "Request #${result.id} submitted. Your ₹20 payment will be verified by the ArtVault team. You can log in after approval."
+                            } catch (e: Exception) {
+                                message = e.message?.substringAfter(": ") ?: "Could not submit registration. Please check your details and connection."
+                            } finally { loading = false }
+                        }
                     }
                 )
                 selected != null -> DrawingDetail(
@@ -253,27 +269,67 @@ private fun BrandMark() {
 }
 
 @Composable
-private fun LoginScreen(message: String, onLogin: (String, String) -> Unit) {
+private fun LoginScreen(
+    message: String,
+    onLogin: (String, String) -> Unit,
+    onRegister: (String, String, String, String) -> Unit
+) {
+    var registering by remember { mutableStateOf(false) }
     var identity by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var transactionId by remember { mutableStateOf("") }
     Box(Modifier.fillMaxSize().background(UiBrush.linearGradient(listOf(Color(0xFF090711), Color(0xFF25153D), Color(0xFF090711))))) {
         Box(Modifier.align(Alignment.TopEnd).size(260.dp).offset(x = 80.dp, y = (-70).dp).background(Violet.copy(alpha = .12f), CircleShape))
-        Column(Modifier.fillMaxSize().padding(horizontal = 26.dp), verticalArrangement = Arrangement.Center) {
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 26.dp).imePadding().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.Center
+        ) {
             Text("✦  THE ARTISTS' SANCTUARY", color = Cyan, fontSize = 10.sp, letterSpacing = 3.sp)
             Spacer(Modifier.height(14.dp))
             BrandMark()
-            Text("Every frame has\na story.", fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 22.dp))
-            Text("Sign in to explore the community.", color = Muted, modifier = Modifier.padding(top = 9.dp, bottom = 28.dp))
-            Column(Modifier.clip(RoundedCornerShape(26.dp)).background(Panel.copy(alpha = .96f)).border(1.dp, Violet.copy(alpha = .28f), RoundedCornerShape(26.dp)).padding(22.dp)) {
-                VaultField("USERNAME OR EMAIL", identity, { identity = it })
-                Spacer(Modifier.height(16.dp))
-                VaultField("PASSWORD", password, { password = it }, secret = true)
-                if (message.isNotBlank()) Text(message, color = Color(0xFFFF8D9C), fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
-                Button(onClick = { onLogin(identity, password) }, enabled = identity.isNotBlank() && password.isNotBlank(), modifier = Modifier.fillMaxWidth().padding(top = 22.dp).height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet), shape = RoundedCornerShape(15.dp)) {
-                    Text("ENTER ARTVAULT", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(if (registering) "Your creative
+journey starts here." else "Every frame has\na story.", fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 20.dp))
+            Text(if (registering) "Request your ArtVault membership." else "Sign in to explore the community.", color = Muted, modifier = Modifier.padding(top = 9.dp, bottom = 22.dp))
+            Column(Modifier.clip(RoundedCornerShape(26.dp)).background(Panel.copy(alpha = .96f)).border(1.dp, Violet.copy(alpha = .28f), RoundedCornerShape(26.dp)).padding(20.dp)) {
+                if (registering) {
+                    VaultField("USERNAME", username, { username = it })
+                    Spacer(Modifier.height(12.dp))
+                    VaultField("EMAIL", email, { email = it })
+                    Spacer(Modifier.height(12.dp))
+                    VaultField("PASSWORD (MINIMUM 8 CHARACTERS)", password, { password = it }, secret = true)
+                    Spacer(Modifier.height(12.dp))
+                    Text("MEMBERSHIP FEE · ₹20", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("Complete the ₹20 payment using the official ArtVault payment details shared by the team, then enter your UPI transaction ID below.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp, bottom = 10.dp))
+                    VaultField("UPI TRANSACTION ID", transactionId, { transactionId = it })
+                } else {
+                    VaultField("USERNAME OR EMAIL", identity, { identity = it })
+                    Spacer(Modifier.height(16.dp))
+                    VaultField("PASSWORD", password, { password = it }, secret = true)
+                }
+                if (message.isNotBlank()) Text(message, color = if (message.startsWith("Request #")) Cyan else Color(0xFFFF8D9C), fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
+                Button(
+                    onClick = {
+                        if (registering) onRegister(username, email, password, transactionId)
+                        else onLogin(identity, password)
+                    },
+                    enabled = if (registering) username.isNotBlank() && email.isNotBlank() && password.length >= 8 && transactionId.length >= 5
+                              else identity.isNotBlank() && password.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth().padding(top = 18.dp).height(52.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Violet),
+                    shape = RoundedCornerShape(15.dp)
+                ) {
+                    Text(if (registering) "SUBMIT MEMBERSHIP REQUEST" else "ENTER ARTVAULT", fontWeight = FontWeight.Bold, letterSpacing = .5.sp)
+                }
+                TextButton(
+                    onClick = { registering = !registering; password = ""; message = "" },
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                ) {
+                    Text(if (registering) "Already a member? Sign in" else "New to ArtVault? Create an account", color = Cyan)
                 }
             }
-            Text("A COMMUNITY BUILT BY ARTISTS", color = Muted, fontSize = 9.sp, letterSpacing = 2.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 26.dp))
+            Text("A COMMUNITY BUILT BY ARTISTS", color = Muted, fontSize = 9.sp, letterSpacing = 2.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 22.dp, bottom = 20.dp))
         }
     }
 }
