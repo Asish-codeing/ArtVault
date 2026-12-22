@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Refresh
@@ -183,8 +184,8 @@ private fun ArtVaultApp() {
                     Column(Modifier.fillMaxSize()) {
                         if (offline) OfflineStrip(message)
                         when (route) {
-                            "explore" -> ExploreScreen(drawings, user!!.username, onOpen = { selected = it }, onRefresh = { loadArt() })
-                            "gallery" -> ExploreScreen(drawings.filter { it.ownerUserId == user!!.userId }, user!!.username, onOpen = { selected = it }, onRefresh = { loadArt() }, mine = true)
+                            "explore" -> ExploreScreen(api, drawings, user!!.username, onOpen = { selected = it }, onRefresh = { loadArt() })
+                            "gallery" -> ExploreScreen(api, drawings.filter { it.ownerUserId == user!!.userId }, user!!.username, onOpen = { selected = it }, onRefresh = { loadArt() }, mine = true)
                             "create" -> MangaWorkspace()
                             "admin" -> AdminScreen(api, adminUsers, onLoaded = { adminUsers = it })
                             "profile" -> ProfileScreen(user!!.username, role, offline, onLogout = {
@@ -296,7 +297,7 @@ private fun OfflineStrip(message: String) {
 }
 
 @Composable
-private fun ExploreScreen(drawings: List<Drawing>, username: String, onOpen: (Drawing) -> Unit, onRefresh: () -> Unit, mine: Boolean = false) {
+private fun ExploreScreen(api: ArtVaultApi, drawings: List<Drawing>, username: String, onOpen: (Drawing) -> Unit, onRefresh: () -> Unit, mine: Boolean = false) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -312,15 +313,20 @@ private fun ExploreScreen(drawings: List<Drawing>, username: String, onOpen: (Dr
             }
         } else LazyColumn(contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             items(drawings, key = { it.id }) { drawing ->
-                DrawingCard(drawing, onClick = { onOpen(drawing) })
+                DrawingCard(api, drawing, onClick = { onOpen(drawing) })
             }
         }
     }
 }
 
 @Composable
-private fun DrawingCard(drawing: Drawing, onClick: () -> Unit) {
+private fun DrawingCard(api: ArtVaultApi, drawing: Drawing, onClick: () -> Unit) {
     var pressed by remember { mutableStateOf(false) }
+    var likeStatus by remember { mutableStateOf<LikeStatus?>(null) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(drawing.id) {
+        runCatching { api.likeStatus(drawing.id) }.onSuccess { likeStatus = it }
+    }
     val elevation by animateFloatAsState(if (pressed) 2f else 12f, label = "cardDepth")
     Column(
         Modifier.fillMaxWidth().shadow(elevation.dp, RoundedCornerShape(23.dp)).clip(RoundedCornerShape(23.dp))
@@ -331,7 +337,17 @@ private fun DrawingCard(drawing: Drawing, onClick: () -> Unit) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(drawing.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Icon(Icons.Default.FavoriteBorder, contentDescription = "Likes not enabled yet", tint = Violet)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = {
+                        scope.launch {
+                            runCatching { api.toggleLike(drawing.id) }.onSuccess { likeStatus = it }
+                        }
+                    }) {
+                        Icon(if (likeStatus?.liked == true) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            contentDescription = "Like artwork", tint = if (likeStatus?.liked == true) Color(0xFFFF6B9D) else Violet)
+                    }
+                    Text((likeStatus?.count ?: 0L).toString(), color = Muted, fontSize = 11.sp)
+                }
             }
             Text(drawing.description.orEmpty().ifBlank { "An original piece from the ArtVault community." }, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
             Text("BY ${drawing.artistUsername ?: "ARTIST"}  ·  VIEW DETAILS  ↗", color = Cyan, fontSize = 9.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 13.dp))
