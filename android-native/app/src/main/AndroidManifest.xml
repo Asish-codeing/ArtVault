@@ -4,7 +4,9 @@
     <application
         android:allowBackup="false"
         android:label="ArtVault"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:icon="@drawable/ic_artvault"
+        android:roundIcon="@drawable/ic_artvault"
+        android:theme="@style/Theme.ArtVault"
         android:usesCleartextTraffic="false">
         <activity
             android:name=".MainActivity"
