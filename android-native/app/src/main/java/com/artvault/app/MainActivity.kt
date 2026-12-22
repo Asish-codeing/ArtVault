@@ -262,7 +262,7 @@ private fun LoginScreen(message: String, onLogin: (String, String) -> Unit) {
             Text("✦  THE ARTISTS' SANCTUARY", color = Cyan, fontSize = 10.sp, letterSpacing = 3.sp)
             Spacer(Modifier.height(14.dp))
             BrandMark()
-            Text("Every frame has\\na story.", fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 22.dp))
+            Text("Every frame has\na story.", fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 22.dp))
             Text("Sign in to explore the community.", color = Muted, modifier = Modifier.padding(top = 9.dp, bottom = 28.dp))
             Column(Modifier.clip(RoundedCornerShape(26.dp)).background(Panel.copy(alpha = .96f)).border(1.dp, Violet.copy(alpha = .28f), RoundedCornerShape(26.dp)).padding(22.dp)) {
                 VaultField("USERNAME OR EMAIL", identity, { identity = it })
