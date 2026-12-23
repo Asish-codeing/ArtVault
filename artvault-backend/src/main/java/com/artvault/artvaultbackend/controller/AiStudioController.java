@@ -74,8 +74,8 @@ public class AiStudioController {
         }
 
         String model = imageMode
-                ? System.getenv().getOrDefault("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image")
-                : System.getenv().getOrDefault("GEMINI_TEXT_MODEL", "gemini-2.5-flash");
+                ? System.getenv().getOrDefault("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image")
+                : System.getenv().getOrDefault("GEMINI_TEXT_MODEL", "gemini-3.8-flash");
 
         String instruction = instructionFor(mode, request.prompt());
         try {
@@ -103,9 +103,10 @@ public class AiStudioController {
 
             HttpRequest httpRequest = HttpRequest.newBuilder()
                     .uri(URI.create("https://generativelanguage.googleapis.com/v1beta/models/"
-                            + model + ":generateContent?key=" + apiKey))
+                            + model + ":generateContent"))
                     .timeout(Duration.ofSeconds(120))
                     .header("Content-Type", "application/json")
+                    .header("x-goog-api-key", apiKey)
                     .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body), StandardCharsets.UTF_8))
                     .build();
 
