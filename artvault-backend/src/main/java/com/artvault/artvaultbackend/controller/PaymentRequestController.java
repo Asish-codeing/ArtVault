@@ -66,6 +66,7 @@ public class PaymentRequestController {
         List<PaymentResponse> responses =
                 paymentService.getAllRequests()
                         .stream()
+                        .limit(3)
                         .map(this::toResponse)
                         .toList();
 
