@@ -1,13 +1,18 @@
 package com.artvault.artvaultbackend.controller;
 
 import com.artvault.artvaultbackend.entity.ChallengeCompletion;
+import com.artvault.artvaultbackend.entity.WeeklyChallengeCompletion;
 import com.artvault.artvaultbackend.repository.ChallengeCompletionRepository;
+import com.artvault.artvaultbackend.repository.WeeklyChallengeCompletionRepository;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.*;
 
 @RestController
@@ -19,6 +24,7 @@ import java.util.*;
     "https://artvault.sripathiasish.workers.dev"
 }, allowCredentials = "true")
 public class ChallengeController {
+    private static final ZoneId ART_VAULT_ZONE = ZoneId.of("Asia/Kolkata");
     private static final Map<String, Integer> TASK_XP = Map.of(
         "explore-community", 25,
         "create-manga", 50,
@@ -28,10 +34,14 @@ public class ChallengeController {
         "publish-two-artworks", 40
     );
 
-    private final ChallengeCompletionRepository repository;
+    private final ChallengeCompletionRepository legacyRepository;
+    private final WeeklyChallengeCompletionRepository weeklyRepository;
 
-    public ChallengeController(ChallengeCompletionRepository repository) {
-        this.repository = repository;
+    public ChallengeController(
+            ChallengeCompletionRepository legacyRepository,
+            WeeklyChallengeCompletionRepository weeklyRepository) {
+        this.legacyRepository = legacyRepository;
+        this.weeklyRepository = weeklyRepository;
     }
 
     public record CompleteRequest(String taskKey) {}
@@ -39,10 +49,22 @@ public class ChallengeController {
     @GetMapping("/me")
     public Map<String, Object> myProgress(HttpSession session) {
         Long userId = requireUserId(session);
-        List<ChallengeCompletion> completed = repository.findByUserId(userId);
-        int totalXp = completed.stream().mapToInt(ChallengeCompletion::getXpAwarded).sum();
-        return Map.of("completedTaskKeys", completed.stream().map(ChallengeCompletion::getTaskKey).toList(),
-                      "totalXp", totalXp);
+        LocalDate weekStart = currentWeekStart();
+        List<WeeklyChallengeCompletion> weekly = weeklyRepository.findByUserIdAndWeekStart(userId, weekStart);
+        int weeklyXp = weekly.stream().mapToInt(WeeklyChallengeCompletion::getXpAwarded).sum();
+        int lifetimeXp = legacyRepository.findByUserId(userId).stream()
+            .mapToInt(ChallengeCompletion::getXpAwarded).sum()
+            + weeklyRepository.findAll().stream()
+                .filter(item -> item.getUserId().equals(userId))
+                .mapToInt(WeeklyChallengeCompletion::getXpAwarded).sum();
+
+        return Map.of(
+            "completedTaskKeys", weekly.stream().map(WeeklyChallengeCompletion::getTaskKey).toList(),
+            "weeklyXp", weeklyXp,
+            "lifetimeXp", lifetimeXp,
+            "totalXp", lifetimeXp,
+            "weekStart", weekStart.toString()
+        );
     }
 
     @PostMapping("/complete")
@@ -57,35 +79,64 @@ public class ChallengeController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown challenge.");
         }
 
-        ChallengeCompletion completion = repository.findByUserIdAndTaskKey(userId, request.taskKey())
-            .orElseGet(() -> repository.save(new ChallengeCompletion(
-                userId, username, request.taskKey(), TASK_XP.get(request.taskKey())
-            )));
-        int totalXp = repository.findByUserId(userId).stream()
-            .mapToInt(ChallengeCompletion::getXpAwarded).sum();
-        return Map.of("taskKey", completion.getTaskKey(), "xpAwarded", completion.getXpAwarded(),
-                      "totalXp", totalXp);
+        LocalDate weekStart = currentWeekStart();
+        Optional<WeeklyChallengeCompletion> existing =
+            weeklyRepository.findByUserIdAndTaskKeyAndWeekStart(userId, request.taskKey(), weekStart);
+        WeeklyChallengeCompletion completion = existing.orElseGet(() ->
+            weeklyRepository.save(new WeeklyChallengeCompletion(
+                userId, username, request.taskKey(), TASK_XP.get(request.taskKey()), weekStart
+            ))
+        );
+
+        List<WeeklyChallengeCompletion> weekly = weeklyRepository.findByUserIdAndWeekStart(userId, weekStart);
+        int weeklyXp = weekly.stream().mapToInt(WeeklyChallengeCompletion::getXpAwarded).sum();
+        int lifetimeXp = legacyRepository.findByUserId(userId).stream()
+            .mapToInt(ChallengeCompletion::getXpAwarded).sum()
+            + weeklyRepository.findAll().stream()
+                .filter(item -> item.getUserId().equals(userId))
+                .mapToInt(WeeklyChallengeCompletion::getXpAwarded).sum();
+
+        return Map.of(
+            "taskKey", completion.getTaskKey(),
+            "xpAwarded", existing.isPresent() ? 0 : completion.getXpAwarded(),
+            "weeklyXp", weeklyXp,
+            "lifetimeXp", lifetimeXp,
+            "totalXp", lifetimeXp
+        );
     }
 
     @GetMapping("/leaderboard")
     public List<Map<String, Object>> leaderboard(HttpSession session) {
         requireUserId(session);
         Map<Long, Map<String, Object>> totals = new HashMap<>();
-        for (ChallengeCompletion item : repository.findAllByOrderByCompletedAtAsc()) {
-            Map<String, Object> row = totals.computeIfAbsent(item.getUserId(), id -> {
-                Map<String, Object> value = new HashMap<>();
-                value.put("userId", id);
-                value.put("username", item.getUsername());
-                value.put("totalXp", 0);
-                value.put("completedChallenges", 0);
-                return value;
-            });
-            row.put("totalXp", (Integer) row.get("totalXp") + item.getXpAwarded());
-            row.put("completedChallenges", (Integer) row.get("completedChallenges") + 1);
+
+        for (ChallengeCompletion item : legacyRepository.findAllByOrderByCompletedAtAsc()) {
+            addToLeaderboard(totals, item.getUserId(), item.getUsername(), item.getXpAwarded());
         }
+        for (WeeklyChallengeCompletion item : weeklyRepository.findAllByOrderByCompletedAtAsc()) {
+            addToLeaderboard(totals, item.getUserId(), item.getUsername(), item.getXpAwarded());
+        }
+
         List<Map<String, Object>> result = new ArrayList<>(totals.values());
         result.sort((a, b) -> Integer.compare((Integer) b.get("totalXp"), (Integer) a.get("totalXp")));
         return result;
+    }
+
+    private void addToLeaderboard(Map<Long, Map<String, Object>> totals, Long userId, String username, Integer xp) {
+        Map<String, Object> row = totals.computeIfAbsent(userId, id -> {
+            Map<String, Object> value = new HashMap<>();
+            value.put("userId", id);
+            value.put("username", username);
+            value.put("totalXp", 0);
+            value.put("completedChallenges", 0);
+            return value;
+        });
+        row.put("totalXp", (Integer) row.get("totalXp") + xp);
+        row.put("completedChallenges", (Integer) row.get("completedChallenges") + 1);
+    }
+
+    private LocalDate currentWeekStart() {
+        return LocalDate.now(ART_VAULT_ZONE).with(DayOfWeek.MONDAY);
     }
 
     private Long requireUserId(HttpSession session) {
