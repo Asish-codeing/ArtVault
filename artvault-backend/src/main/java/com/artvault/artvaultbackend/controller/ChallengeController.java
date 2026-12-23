@@ -23,7 +23,8 @@ public class ChallengeController {
         "explore-community", 25,
         "create-manga", 50,
         "publish-artwork", 50,
-        "comment-artwork", 25
+        "comment-artwork", 25,
+        "view-artwork", 10
     );
 
     private final ChallengeCompletionRepository repository;
