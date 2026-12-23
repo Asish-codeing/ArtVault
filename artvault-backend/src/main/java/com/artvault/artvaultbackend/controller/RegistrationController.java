@@ -24,36 +24,20 @@ public class RegistrationController {
         this.activityService = activityService;
     }
 
+    /**
+     * Free registration is intentionally disabled. Accounts are created only
+     * after an administrator approves a ₹20 payment request submitted through
+     * POST /api/payments/request.
+     */
     @PostMapping("/register")
-    @ResponseStatus(HttpStatus.CREATED)
     public Map<String, Object> register(
             @RequestBody(required = false) RegisterRequest request,
             HttpServletRequest httpRequest,
             HttpSession session) {
 
-        if (request == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Registration details are required.");
-        }
-
-        User user = userService.registerUser(request.username(), request.email(), request.password());
-
-        // Establish a normal authenticated session immediately after successful registration.
-        httpRequest.changeSessionId();
-        session.setAttribute("userId", user.getId());
-        session.setAttribute("username", user.getUsername());
-
-        activityService.logActivity(
-                user.getId(),
-                user.getUsername(),
-                "USER_REGISTERED",
-                "Account created using free registration."
-        );
-
-        return Map.of(
-                "message", "Your free Art Vault account is ready!",
-                "username", user.getUsername(),
-                "role", user.getRole(),
-                "userId", user.getId()
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "Free registration is disabled. Submit the ₹20 payment request at /api/payments/request and wait for admin approval."
         );
     }
 
