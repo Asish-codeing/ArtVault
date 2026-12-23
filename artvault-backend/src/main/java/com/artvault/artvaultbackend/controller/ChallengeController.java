@@ -22,7 +22,8 @@ public class ChallengeController {
     private static final Map<String, Integer> TASK_XP = Map.of(
         "explore-community", 25,
         "create-manga", 50,
-        "publish-artwork", 50
+        "publish-artwork", 50,
+        "comment-artwork", 25
     );
 
     private final ChallengeCompletionRepository repository;
