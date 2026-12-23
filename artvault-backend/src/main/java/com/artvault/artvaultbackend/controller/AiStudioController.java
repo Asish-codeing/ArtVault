@@ -79,31 +79,28 @@ public class AiStudioController {
 
         String instruction = instructionFor(mode, request.prompt());
         try {
-            var parts = mapper.createArrayNode();
-            parts.add(mapper.createObjectNode().put("text", instruction));
+            var input = mapper.createArrayNode();
+            input.add(mapper.createObjectNode()
+                    .put("type", "text")
+                    .put("text", instruction));
             if (image != null && !image.isBlank()) {
                 String mime = request.mimeType() == null ? "image/jpeg" : request.mimeType();
                 if (!mime.equals("image/jpeg") && !mime.equals("image/png") && !mime.equals("image/webp")) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only JPG, PNG and WEBP images are supported.");
                 }
-                parts.add(mapper.createObjectNode().set("inlineData",
-                        mapper.createObjectNode().put("mimeType", mime).put("data", image)));
+                input.add(mapper.createObjectNode()
+                        .put("type", "image")
+                        .put("data", image)
+                        .put("mime_type", mime));
             }
 
             var body = mapper.createObjectNode();
-            var contents = body.putArray("contents");
-            contents.add(mapper.createObjectNode().set("parts", parts));
-            var generation = body.putObject("generationConfig");
-            if (imageMode) {
-                generation.putArray("responseModalities").add("TEXT").add("IMAGE");
-            } else {
-                generation.put("temperature", 0.8);
-                generation.put("maxOutputTokens", 1800);
-            }
+            body.put("model", model);
+            body.set("input", input);
+            body.put("store", false);
 
             HttpRequest httpRequest = HttpRequest.newBuilder()
-                    .uri(URI.create("https://generativelanguage.googleapis.com/v1beta/models/"
-                            + model + ":generateContent"))
+                    .uri(URI.create("https://generativelanguage.googleapis.com/v1beta/interactions"))
                     .timeout(Duration.ofSeconds(120))
                     .header("Content-Type", "application/json")
                     .header("x-goog-api-key", apiKey)
@@ -119,19 +116,33 @@ public class AiStudioController {
             }
 
             JsonNode root = mapper.readTree(response.body());
-            JsonNode responseParts = root.path("candidates").path(0).path("content").path("parts");
             StringBuilder text = new StringBuilder();
             String imageOutput = null;
             String outputMime = "image/png";
-            if (responseParts.isArray()) {
-                for (JsonNode part : responseParts) {
-                    if (part.hasNonNull("text")) text.append(part.path("text").asText());
-                    JsonNode inline = part.path("inlineData");
-                    if (inline.hasNonNull("data")) {
-                        imageOutput = inline.path("data").asText();
-                        outputMime = inline.path("mimeType").asText("image/png");
+            JsonNode outputImage = root.path("output_image");
+            if (outputImage.hasNonNull("data")) {
+                imageOutput = outputImage.path("data").asText();
+                outputMime = outputImage.path("mime_type").asText("image/png");
+            }
+            JsonNode steps = root.path("steps");
+            if (steps.isArray()) {
+                for (JsonNode step : steps) {
+                    JsonNode content = step.path("content");
+                    if (content.isArray()) {
+                        for (JsonNode part : content) {
+                            String type = part.path("type").asText();
+                            if ("text".equals(type) && part.hasNonNull("text")) {
+                                text.append(part.path("text").asText());
+                            } else if ("image".equals(type) && part.hasNonNull("data")) {
+                                imageOutput = part.path("data").asText();
+                                outputMime = part.path("mime_type").asText("image/png");
+                            }
+                        }
                     }
                 }
+            }
+            if (text.isEmpty() && root.hasNonNull("output_text")) {
+                text.append(root.path("output_text").asText());
             }
             if (imageMode && imageOutput == null) {
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
