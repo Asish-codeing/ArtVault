@@ -2,7 +2,7 @@ const API_URL =
     window.location.hostname === "localhost" ||
     window.location.hostname === "127.0.0.1"
         ? "http://localhost:8080"
-        : "https://artvault-production-428cc489.up.railway.app";
+        : "https://artvault-backend-w0nl.onrender.com";
 const isAndroidApp = new URLSearchParams(window.location.search).get("source") === "android";
 const loginPage = isAndroidApp ? "android.html?source=android" : "login.html";
 const dashboardPage = isAndroidApp ? "dashboard.html?source=android" : "dashboard.html";
@@ -689,6 +689,138 @@ if (refreshActivitiesButton) {
     });
 
 }
+
+
+// =====================================
+// FREE FIRE TOURNAMENT REGISTRATIONS
+// =====================================
+const freeFireTable = document.getElementById("freeFireRegistrationsTable");
+const refreshFreeFireButton = document.getElementById("refreshFreeFireRegistrations");
+
+async function loadFreeFireRegistrations() {
+    if (!freeFireTable) return;
+    freeFireTable.innerHTML = '<tr><td colspan="9">Loading tournament registrations...</td></tr>';
+
+    try {
+        const response = await fetch(`${API_URL}/api/tournaments/freefire/admin/registrations`, {
+            method: "GET",
+            credentials: "include"
+        });
+        const result = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+            alert("Please log in again.");
+            window.location.href = loginPage;
+            return;
+        }
+        if (response.status === 403) {
+            alert("Admin access required.");
+            window.location.href = dashboardPage;
+            return;
+        }
+        if (!response.ok) {
+            throw new Error(result.detail || result.message || "Unable to load tournament registrations.");
+        }
+        displayFreeFireRegistrations(Array.isArray(result) ? result : []);
+    } catch (error) {
+        console.error("Free Fire registration loading error:", error);
+        freeFireTable.innerHTML = '<tr><td colspan="9">Unable to load tournament registrations. Please refresh.</td></tr>';
+    }
+}
+
+function displayFreeFireRegistrations(registrations) {
+    if (!freeFireTable) return;
+    freeFireTable.replaceChildren();
+
+    if (!registrations.length) {
+        freeFireTable.innerHTML = '<tr><td colspan="9">No tournament registrations found.</td></tr>';
+        return;
+    }
+
+    registrations.forEach(registration => {
+        const row = document.createElement("tr");
+        const values = [
+            registration.id ?? "-",
+            registration.leaderGameName || "-",
+            registration.leaderEmail || "-",
+            [registration.memberTwoId, registration.memberThreeId, registration.memberFourId].filter(Boolean).join(" / "),
+            registration.upiTransactionId || "-",
+            registration.amount != null ? `₹${registration.amount}` : "-",
+            registration.status || "-",
+            registration.submittedAt ? new Date(registration.submittedAt).toLocaleString() : "-"
+        ];
+        values.forEach(value => {
+            const cell = document.createElement("td");
+            cell.textContent = String(value);
+            row.appendChild(cell);
+        });
+
+        const actionCell = document.createElement("td");
+        const status = String(registration.status || "").toUpperCase();
+
+        if (status === "APPROVED") {
+            const resendButton = document.createElement("button");
+            resendButton.type = "button";
+            resendButton.textContent = "✉️ Resend email";
+            resendButton.style.marginRight = "6px";
+            resendButton.addEventListener("click", async () => {
+                if (!confirm(`Resend the approval confirmation to ${registration.leaderEmail}?`)) return;
+                resendButton.disabled = true;
+                resendButton.textContent = "Sending...";
+                try {
+                    const response = await fetch(`${API_URL}/api/tournaments/freefire/admin/${registration.id}/resend-confirmation`, {
+                        method: "POST",
+                        credentials: "include"
+                    });
+                    const result = await response.json().catch(() => ({}));
+                    if (!response.ok) throw new Error(result.detail || result.message || "Unable to resend confirmation.");
+                    alert("Confirmation email request accepted. Check Render application logs and the recipient inbox.");
+                    await loadFreeFireRegistrations();
+                } catch (error) {
+                    console.error("Confirmation resend error:", error);
+                    alert(error.message);
+                    resendButton.disabled = false;
+                    resendButton.textContent = "✉️ Resend email";
+                }
+            });
+            actionCell.appendChild(resendButton);
+        }
+
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.textContent = "🗑️ Delete";
+        deleteButton.addEventListener("click", async () => {
+            const confirmed = confirm(
+                `Permanently delete Free Fire registration #${registration.id} for ${registration.leaderGameName}?\n\nThis removes the tournament registration record and cannot be undone.`
+            );
+            if (!confirmed) return;
+            deleteButton.disabled = true;
+            deleteButton.textContent = "Deleting...";
+            try {
+                const response = await fetch(`${API_URL}/api/tournaments/freefire/admin/${registration.id}`, {
+                    method: "DELETE",
+                    credentials: "include"
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(result.detail || result.message || "Unable to delete registration.");
+                alert("Tournament registration deleted.");
+                await loadFreeFireRegistrations();
+            } catch (error) {
+                console.error("Tournament registration deletion error:", error);
+                alert(error.message);
+                deleteButton.disabled = false;
+                deleteButton.textContent = "🗑️ Delete";
+            }
+        });
+        actionCell.appendChild(deleteButton);
+        row.appendChild(actionCell);
+        freeFireTable.appendChild(row);
+    });
+}
+
+if (refreshFreeFireButton) {
+    refreshFreeFireButton.addEventListener("click", loadFreeFireRegistrations);
+}
+
 
 // =====================================
 // 11. PAYMENT REQUESTS
