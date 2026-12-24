@@ -783,7 +783,7 @@ function displayFreeFireRegistrations(registrations) {
         deleteButton.textContent = "🗑️ Delete";
         deleteButton.addEventListener("click", async () => {
             const confirmed = confirm(
-                `Permanently delete Free Fire registration #${registration.id} for ${registration.leaderGameName}?\\n\\nThis removes the tournament registration record and cannot be undone.`
+                `Permanently delete Free Fire registration #${registration.id} for ${registration.leaderGameName}?\n\nThis removes the tournament registration record and cannot be undone.`
             );
             if (!confirmed) return;
             deleteButton.disabled = true;
