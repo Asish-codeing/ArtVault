@@ -1350,6 +1350,7 @@ if (logoutButton) {
 loadUsers();
 loadDrawings();
 loadActivities();
+loadFreeFireRegistrations();
 if (!isAndroidApp) {
     loadPaymentRequests();
 }
