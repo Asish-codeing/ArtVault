@@ -36,14 +36,12 @@ public class FreeFireTournamentController {
 
     private final TournamentRegistrationRepository repository;
     private final AdminAuthorizationService adminAuth;
-    private final ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public FreeFireTournamentController(TournamentRegistrationRepository repository,
-                                        AdminAuthorizationService adminAuth,
-                                        ObjectMapper objectMapper) {
+                                        AdminAuthorizationService adminAuth) {
         this.repository = repository;
         this.adminAuth = adminAuth;
-        this.objectMapper = objectMapper;
     }
 
     @PostMapping("/register")
