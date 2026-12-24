@@ -127,6 +127,16 @@ public class FreeFireTournamentController {
         return response(t);
     }
 
+
+    @DeleteMapping("/admin/{id}")
+    public Map<String, String> deleteRegistration(@PathVariable Long id, HttpSession session) {
+        adminAuth.requireAdmin(session);
+        TournamentRegistration registration = find(id);
+        repository.delete(registration);
+        log.info("Free Fire tournament registration deleted by admin; registration id={}", id);
+        return Map.of("message", "Tournament registration deleted successfully.");
+    }
+
     @PostMapping("/admin/{id}/reject")
     public RegistrationResponse reject(@PathVariable Long id, HttpSession session) {
         adminAuth.requireAdmin(session);
