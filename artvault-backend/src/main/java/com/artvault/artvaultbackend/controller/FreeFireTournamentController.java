@@ -1,15 +1,21 @@
 package com.artvault.artvaultbackend.controller;
 
 import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -23,17 +29,21 @@ import jakarta.servlet.http.HttpSession;
 @RequestMapping("/api/tournaments/freefire")
 public class FreeFireTournamentController {
     private static final Logger log = LoggerFactory.getLogger(FreeFireTournamentController.class);
+    private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(15))
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .build();
 
     private final TournamentRegistrationRepository repository;
     private final AdminAuthorizationService adminAuth;
-    private final JavaMailSender mailSender;
+    private final ObjectMapper objectMapper;
 
     public FreeFireTournamentController(TournamentRegistrationRepository repository,
                                         AdminAuthorizationService adminAuth,
-                                        JavaMailSender mailSender) {
+                                        ObjectMapper objectMapper) {
         this.repository = repository;
         this.adminAuth = adminAuth;
-        this.mailSender = mailSender;
+        this.objectMapper = objectMapper;
     }
 
     @PostMapping("/register")
@@ -98,14 +108,14 @@ public class FreeFireTournamentController {
         t.setStatus("APPROVED");
         t = repository.save(t);
 
-        // Approval is durable even if SMTP is temporarily unavailable. Admins can retry below.
+        // Approval is durable even if email delivery is temporarily unavailable. Admins can retry below.
         sendApprovalEmail(t);
         return response(t);
     }
 
     /**
      * Retry confirmation delivery for an already-approved registration.
-     * This prevents a failed SMTP attempt from permanently blocking the email.
+     * This prevents a failed email attempt from permanently blocking the confirmation.
      */
     @PostMapping("/admin/{id}/resend-confirmation")
     public RegistrationResponse resendConfirmation(@PathVariable Long id, HttpSession session) {
@@ -131,27 +141,55 @@ public class FreeFireTournamentController {
     }
 
     private void sendApprovalEmail(TournamentRegistration t) {
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setTo(t.getLeaderEmail());
-        message.setSubject("ArtVault Free Fire Tournament — Team Approved");
-        message.setText("Congratulations! Your ArtVault Free Fire tournament team has been approved.\n\n"
+        String mailUrl = System.getenv("ARTVAULT_MAIL_URL");
+        String mailToken = System.getenv("ARTVAULT_MAIL_TOKEN");
+        if (blank(mailUrl) || blank(mailToken)) {
+            log.error("ArtVault mail service is not configured; registration id={}", t.getId());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Team approval is saved, but the confirmation email service is not configured.");
+        }
+
+        String subject = "ArtVault Free Fire Tournament — Team Approved";
+        String body = "Congratulations! Your ArtVault Free Fire tournament team has been approved.\n\n"
                 + "Team leader: " + t.getLeaderGameName() + "\n"
                 + "Player 2 ID: " + t.getMemberTwoId() + "\n"
                 + "Player 3 ID: " + t.getMemberThreeId() + "\n"
                 + "Player 4 ID: " + t.getMemberFourId() + "\n"
                 + "Payment verified: ₹120\n\n"
-                + "Keep this email as your registration confirmation. — ArtVault");
+                + "Keep this email as your registration confirmation. — ArtVault";
 
         try {
-            mailSender.send(message);
-            // SMTP acceptance is logged; it does not guarantee inbox delivery.
-            log.info("Free Fire approval email accepted by SMTP for registration id={}", t.getId());
+            String payload = objectMapper.writeValueAsString(Map.of(
+                    "token", mailToken,
+                    "to", t.getLeaderEmail(),
+                    "subject", subject,
+                    "body", body
+            ));
+            HttpRequest request = HttpRequest.newBuilder(URI.create(mailUrl))
+                    .timeout(Duration.ofSeconds(45))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(payload))
+                    .build();
+
+            HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+            JsonNode result = objectMapper.readTree(response.body());
+
+            if (response.statusCode() < 200 || response.statusCode() >= 300
+                    || !result.path("success").asBoolean(false)) {
+                String reason = result.path("message").asText("Mail service rejected the request");
+                log.error("Free Fire confirmation email rejected for registration id={}: HTTP {}, {}",
+                        t.getId(), response.statusCode(), reason);
+                throw new IllegalStateException(reason);
+            }
+
+            log.info("Free Fire confirmation email accepted by Google Apps Script for registration id={}",
+                    t.getId());
         } catch (Exception e) {
-            log.error("Free Fire approval email failed for registration id={}: {}",
-                    t.getId(), e.getMessage(), e);
+            log.error("Free Fire confirmation email failed for registration id={}: {}",
+                    t.getId(), e.getMessage());
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Team approval is saved, but the confirmation email could not be sent. "
-                    + "Check SMTP settings and use Resend confirmation after fixing them.");
+                    + "Check the ArtVault Mailer deployment and use Resend confirmation to retry.");
         }
     }
 
