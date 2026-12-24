@@ -25,6 +25,7 @@
             <a href="#users">Manage Users</a>
             <a href="#drawings">Manage Drawings</a>
             <a href="#activities">Activity Monitoring</a>
+            <a href="#freefire-registrations">🔥 Free Fire Registrations</a>
             <a href="#payments">💰 Payment Approvals</a>
             <a href="dashboard.html">User Dashboard</a>
         </nav>
@@ -212,6 +213,28 @@
 
         </section>
 
+
+        <!-- FREE FIRE TOURNAMENT REGISTRATIONS -->
+        <section id="freefire-registrations">
+            <h2>Free Fire Tournament Registrations 🔥</h2>
+            <p>Manage team registrations, resend approval confirmations, and delete registrations when necessary.</p>
+            <div class="drawing-controls">
+                <button type="button" id="refreshFreeFireRegistrations">🔄 Refresh Registrations</button>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th><th>Team Leader</th><th>Email</th><th>Player IDs</th>
+                            <th>UPI Transaction ID</th><th>Amount</th><th>Status</th><th>Submitted</th><th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="freeFireRegistrationsTable">
+                        <tr><td colspan="9">Loading tournament registrations...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
 
         <!-- PAYMENT APPROVALS -->
         <section id="payments">
