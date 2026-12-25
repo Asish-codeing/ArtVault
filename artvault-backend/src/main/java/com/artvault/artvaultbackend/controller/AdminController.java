@@ -153,7 +153,7 @@ public class AdminController {
             @PathVariable Long id,
             HttpSession session) {
 
-        adminAuthorizationService.requireAdmin(session);
+        adminAuthorizationService.requireOwner(session);
 
         Long currentAdminId =
             (Long) session.getAttribute("userId");
