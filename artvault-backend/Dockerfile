@@ -1,6 +1,8 @@
 # Build the Spring Boot backend with Java 21
 FROM maven:3.9.9-eclipse-temurin-21 AS build
 WORKDIR /app
+# Avoid transient Maven Central rate limits by using Google's Asia-Pacific mirror.
+COPY settings.xml /root/.m2/settings.xml
 COPY pom.xml .
 COPY src ./src
 RUN mvn -B -DskipTests clean package
