@@ -38,6 +38,21 @@ let allPaymentRequests = [];
 const logoutButton = document.getElementById("logoutButton");
 
 let allUsers = [];
+let isSuperAdmin = false;
+
+async function loadOwnerPermissions() {
+    try {
+        const response = await fetch(`${API_URL}/api/admin/status`, { credentials: "include" });
+        if (!response.ok) return false;
+        const status = await response.json();
+        isSuperAdmin = status.isOwner === true;
+        return isSuperAdmin;
+    } catch (error) {
+        console.error("Could not verify owner permissions:", error);
+        isSuperAdmin = false;
+        return false;
+    }
+}
 let allDrawings = [];
 let allActivities = [];
 
@@ -72,6 +87,7 @@ async function loadUsers() {
         }
 
         allUsers = await response.json();
+        await loadOwnerPermissions();
 
         if (totalUsers) {
             totalUsers.textContent = allUsers.length;
@@ -131,6 +147,13 @@ function displayUsers(users) {
         emailCell.textContent = user.email;
 
         const roleCell = document.createElement("td");
+
+        if (!isSuperAdmin || user.isOwner === true) {
+            roleCell.textContent = user.isOwner === true ? `${user.role} · SUPER ADMIN OWNER` : user.role;
+            row.append(idCell, usernameCell, emailCell, roleCell);
+            usersTable.appendChild(row);
+            return;
+        }
 
         const roleSelect = document.createElement("select");
 
