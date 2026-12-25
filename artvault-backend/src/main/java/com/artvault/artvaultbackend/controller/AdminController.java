@@ -49,9 +49,9 @@ public class AdminController {
     public Map<String, Boolean> checkAdminStatus(
             HttpSession session) {
 
-        adminAuthorizationService.requireAdmin(session);
+        User current = adminAuthorizationService.requireAdmin(session);
 
-        return Map.of("isAdmin", true);
+        return Map.of("isAdmin", true, "isOwner", adminAuthorizationService.isOwner(current));
     }
 
     // Get all users
@@ -68,6 +68,7 @@ public class AdminController {
                 "username", user.getUsername(),
                 "email", user.getEmail(),
                 "role", user.getRole(),
+                "isOwner", adminAuthorizationService.isOwner(user),
                 "createdAt", user.getCreatedAt()
             ))
             .toList();
@@ -80,7 +81,7 @@ public class AdminController {
             @RequestBody(required = false) Map<String, String> request,
             HttpSession session) {
 
-        adminAuthorizationService.requireAdmin(session);
+        adminAuthorizationService.requireOwner(session);
 
         Long currentAdminId =
             (Long) session.getAttribute("userId");
@@ -117,6 +118,10 @@ public class AdminController {
                 HttpStatus.NOT_FOUND,
                 "User not found."
             ));
+
+        if (adminAuthorizationService.isOwner(user)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "The Super Admin owner account is protected and cannot be changed.");
+        }
 
         // Prevent demoting the last administrator
         if ("ADMIN".equals(user.getRole()) &&
@@ -166,13 +171,8 @@ public class AdminController {
                 "User not found."
             ));
 
-        // Prevent deleting another administrator
-        if ("ADMIN".equals(user.getRole())) {
-
-            throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN,
-                "You cannot delete another administrator."
-            );
+        if (adminAuthorizationService.isOwner(user)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "The Super Admin owner account is protected and cannot be deleted.");
         }
 
         // Step 1: Delete drawings and Cloudinary images
