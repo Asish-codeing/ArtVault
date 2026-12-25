@@ -84,6 +84,14 @@ public class LoginController {
             );
         }
 
+        // The verified owner email is always granted the ADMIN dashboard role.
+        // Role-management authority itself is separately enforced by AdminAuthorizationService.
+        if (com.artvault.artvaultbackend.service.AdminAuthorizationService.OWNER_EMAIL.equalsIgnoreCase(user.getEmail())
+                && !"ADMIN".equals(user.getRole())) {
+            user.setRole("ADMIN");
+            userRepository.save(user);
+        }
+
         // Prevent session fixation
         httpRequest.changeSessionId();
 
