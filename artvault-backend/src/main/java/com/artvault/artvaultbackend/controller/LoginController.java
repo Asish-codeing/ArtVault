@@ -84,6 +84,13 @@ public class LoginController {
             );
         }
 
+        // Promote the verified owner account to the ADMIN dashboard role on successful login.
+        if (com.artvault.artvaultbackend.service.AdminAuthorizationService.OWNER_EMAIL.equalsIgnoreCase(user.getEmail())
+                && !"ADMIN".equals(user.getRole())) {
+            user.setRole("ADMIN");
+            userRepository.save(user);
+        }
+
         // Prevent session fixation
         httpRequest.changeSessionId();
 
