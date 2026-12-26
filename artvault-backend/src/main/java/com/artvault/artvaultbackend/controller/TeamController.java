@@ -106,6 +106,33 @@ public class TeamController {
         for(Team t:teams){Object[] s=em.createQuery("select count(m),coalesce(sum(m.points),0),sum(case when m.result='WIN' then 1 else 0 end) from TeamMatch m where m.teamId=:tid",Object[].class).setParameter("tid",t.id).getSingleResult();out.add(Map.of("teamId",t.id,"teamName",t.name,"leader",username(t.leaderUserId),"matches",s[0]==null?0L:s[0],"points",s[1]==null?0L:s[1],"wins",s[2]==null?0L:s[2]));}
         out.sort((a,b)->Long.compare(((Number)b.get("points")).longValue(),((Number)a.get("points")).longValue()));return out;
     }
+    @PutMapping("/{teamId}") @Transactional
+    public Map<String,Object> updateTeam(@PathVariable Long teamId,@RequestBody(required=false) TeamRequest r,HttpSession session) {
+        User actor=currentUser(session);Team t=findTeam(teamId);requireManager(t,actor);
+        if(r==null||blank(r.name())||r.name().trim().length()>60)throw bad("Team name is required (maximum 60 characters).");
+        String description=r.description()==null?"":r.description().trim();if(description.length()>500)throw bad("Team description is too long.");
+        t.name=r.name().trim();t.description=description;log(teamId,actor.getId(),"TEAM_UPDATED","Updated team details.");return teamView(t);
+    }
+    @PostMapping("/{teamId}/leave") @Transactional
+    public Map<String,String> leaveTeam(@PathVariable Long teamId,HttpSession session) {
+        User u=currentUser(session);Team t=findTeam(teamId);
+        if(Objects.equals(t.leaderUserId,u.getId()))throw bad("The Team Leader cannot leave their own team. Contact the Super Admin for a leadership change.");
+        List<TeamMember> rows=em.createQuery("select m from TeamMember m where m.teamId=:tid and m.userId=:uid",TeamMember.class).setParameter("tid",teamId).setParameter("uid",u.getId()).getResultList();
+        if(rows.isEmpty())throw notFound("You are not a member of this team.");
+        rows.forEach(em::remove);log(teamId,u.getId(),"MEMBER_LEFT",u.getUsername()+" left the team.");return Map.of("message","You left the team.");
+    }
+    @DeleteMapping("/{teamId}") @Transactional
+    public Map<String,String> deleteTeam(@PathVariable Long teamId,HttpSession session) {
+        User actor=currentUser(session);if(!isOwner(actor))throw forbidden("Only the Super Admin can delete a team.");
+        Team t=findTeam(teamId);
+        em.createQuery("delete from TeamActivity a where a.teamId=:tid").setParameter("tid",teamId).executeUpdate();
+        em.createQuery("delete from TeamMessage m where m.teamId=:tid").setParameter("tid",teamId).executeUpdate();
+        em.createQuery("delete from TeamMatch m where m.teamId=:tid").setParameter("tid",teamId).executeUpdate();
+        em.createQuery("delete from TeamInvitation i where i.teamId=:tid").setParameter("tid",teamId).executeUpdate();
+        em.createQuery("delete from TeamMember m where m.teamId=:tid").setParameter("tid",teamId).executeUpdate();
+        em.remove(t);return Map.of("message","Team and its team-only records were deleted.");
+    }
+
     private Map<String,Object> teamView(Team t) {
         List<TeamMember> members=em.createQuery("select m from TeamMember m where m.teamId=:tid order by m.joinedAt",TeamMember.class).setParameter("tid",t.id).getResultList();
         List<Map<String,Object>> views=members.stream().map(m->{User u=users.findById(m.userId).orElse(null);return Map.<String,Object>of("userId",m.userId,"username",u==null?"Unknown":u.getUsername(),"joinedAt",m.joinedAt);}).toList();
