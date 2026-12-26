@@ -4,6 +4,7 @@ import com.artvault.artvaultbackend.entity.*;
 import com.artvault.artvaultbackend.repository.UserRepository;
 import com.artvault.artvaultbackend.service.AdminAuthorizationService;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.servlet.http.HttpSession;
 import jakarta.transaction.Transactional;
 import org.springframework.http.HttpStatus;
@@ -37,6 +38,7 @@ public class TeamController {
     }
     @PostMapping @Transactional public Map<String,Object> create(@RequestBody(required=false) TeamRequest r,HttpSession session) {
         User u=currentUser(session);
+        em.find(User.class,u.getId(),LockModeType.PESSIMISTIC_WRITE);
         if(r==null||blank(r.name())||r.name().trim().length()>60) throw bad("Team name is required (maximum 60 characters).");
         if(hasActiveTeam(u.getId())) throw conflict("A user can belong to only one active team.");
         Team t=new Team(); t.name=r.name().trim(); t.description=r.description()==null?"":r.description().trim();
@@ -50,6 +52,8 @@ public class TeamController {
     @PostMapping("/{teamId}/invitations/{userId}") @Transactional public Map<String,Object> invite(@PathVariable Long teamId,@PathVariable Long userId,HttpSession session) {
         User actor=currentUser(session); Team t=findTeam(teamId); requireManager(t,actor);
         User target=users.findById(userId).orElseThrow(()->notFound("User not found."));
+        em.find(User.class,userId,LockModeType.PESSIMISTIC_WRITE);
+        em.find(Team.class,teamId,LockModeType.PESSIMISTIC_WRITE);
         if(Objects.equals(t.leaderUserId,userId)) throw bad("The team leader is already part of this team.");
         if(hasActiveTeam(userId)) throw conflict("This user already belongs to an active team.");
         if(memberCount(teamId)>=MAX_MEMBERS) throw conflict("This team already has its maximum of 15 members.");
@@ -59,12 +63,12 @@ public class TeamController {
         log(teamId,actor.getId(),"INVITATION_SENT","Invited "+target.getUsername());return Map.of("message","Team invitation sent.","invitationId",i.id);
     }
     @PostMapping("/invitations/{invitationId}/respond") @Transactional public Map<String,Object> respond(@PathVariable Long invitationId,@RequestBody(required=false) InvitationResponse r,HttpSession session) {
-        User u=currentUser(session);TeamInvitation i=em.find(TeamInvitation.class,invitationId);
+        User u=currentUser(session);em.find(User.class,u.getId(),LockModeType.PESSIMISTIC_WRITE);TeamInvitation i=em.find(TeamInvitation.class,invitationId);
         if(i==null) throw notFound("Invitation not found.");
         if(!Objects.equals(i.invitedUserId,u.getId())) throw forbidden("This invitation belongs to another user.");
         if(!"PENDING".equals(i.status)) throw conflict("This invitation has already been processed.");
         boolean accept=r!=null&&r.accept();
-        if(accept){Team t=findTeam(i.teamId);if(hasActiveTeam(u.getId()))throw conflict("Leave your current team before accepting another invitation.");if(memberCount(t.id)>=MAX_MEMBERS)throw conflict("The team is now full (15 members).");TeamMember m=new TeamMember();m.teamId=t.id;m.userId=u.getId();em.persist(m);i.status="ACCEPTED";log(t.id,u.getId(),"MEMBER_JOINED",u.getUsername()+" joined the team.");}
+        if(accept){Team t=findTeam(i.teamId);em.find(Team.class,t.id,LockModeType.PESSIMISTIC_WRITE);if(hasActiveTeam(u.getId()))throw conflict("Leave your current team before accepting another invitation.");if(memberCount(t.id)>=MAX_MEMBERS)throw conflict("The team is now full (15 members).");TeamMember m=new TeamMember();m.teamId=t.id;m.userId=u.getId();em.persist(m);i.status="ACCEPTED";log(t.id,u.getId(),"MEMBER_JOINED",u.getUsername()+" joined the team.");}
         else{i.status="REJECTED";log(i.teamId,u.getId(),"INVITATION_DECLINED",u.getUsername()+" declined an invitation.");}
         return Map.of("message",accept?"You joined the team.":"Invitation declined.","status",i.status);
     }
@@ -84,7 +88,7 @@ public class TeamController {
         User u=currentUser(session);requireTeamAccess(findTeam(teamId),u);
         if(r==null||blank(r.body())||r.body().trim().length()>1000)throw bad("Message must contain 1–1000 characters.");
         TeamMessage m=new TeamMessage();m.teamId=teamId;m.senderUserId=u.getId();m.body=r.body().trim();em.persist(m);
-        return Map.of("id",m.id,"sender",u.getUsername(),"body",m.body,"createdAt",m.createdAt);
+        return Map.of("id",m.id,"senderUserId",u.getId(),"sender",u.getUsername(),"body",m.body,"createdAt",m.createdAt);
     }
     @GetMapping("/{teamId}/matches") public List<Map<String,Object>> matches(@PathVariable Long teamId,HttpSession session) {
         User u=currentUser(session);requireTeamAccess(findTeam(teamId),u);
@@ -145,7 +149,7 @@ public class TeamController {
     private Team findTeam(Long id){Team t=em.find(Team.class,id);if(t==null)throw notFound("Team not found.");return t;}
     private long memberCount(Long id){return em.createQuery("select count(m) from TeamMember m where m.teamId=:tid",Long.class).setParameter("tid",id).getSingleResult();}
     private boolean hasActiveTeam(Long id){if(em.createQuery("select count(t) from Team t where t.leaderUserId=:uid",Long.class).setParameter("uid",id).getSingleResult()>0)return true;return em.createQuery("select count(m) from TeamMember m where m.userId=:uid",Long.class).setParameter("uid",id).getSingleResult()>0;}
-    private void requireTeamAccess(Team t,User u){if(isAdmin(u)||Objects.equals(t.leaderUserId,u.getId()))return;Long n=em.createQuery("select count(m) from TeamMember m where m.teamId=:tid and m.userId=:uid",Long.class).setParameter("tid",t.id).setParameter("uid",u.getId()).getSingleResult();if(n==0)throw forbidden("You are not a member of this team.");}
+    private void requireTeamAccess(Team t,User u){if(isOwner(u)||Objects.equals(t.leaderUserId,u.getId()))return;Long n=em.createQuery("select count(m) from TeamMember m where m.teamId=:tid and m.userId=:uid",Long.class).setParameter("tid",t.id).setParameter("uid",u.getId()).getSingleResult();if(n==0)throw forbidden("You are not a member of this team.");}
     private void requireManager(Team t,User u){if(isOwner(u)||Objects.equals(t.leaderUserId,u.getId()))return;throw forbidden("Only this team's leader or the Super Admin can manage it.");}
     private void log(Long team,Long actor,String action,String details){TeamActivity a=new TeamActivity();a.teamId=team;a.actorUserId=actor;a.action=action;a.details=details;em.persist(a);}
     private String username(Long id){return users.findById(id).map(User::getUsername).orElse("Unknown");}
