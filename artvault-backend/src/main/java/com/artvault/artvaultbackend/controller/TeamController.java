@@ -102,7 +102,7 @@ public class TeamController {
         return Map.of("id",m.id,"senderUserId",u.getId(),"sender",u.getUsername(),"body",m.body,"createdAt",m.createdAt);
     }
     @GetMapping("/{teamId}/matches") public List<Map<String,Object>> matches(@PathVariable Long teamId,HttpSession session) {
-        User u=currentUser(session);requireTeamAccess(findTeam(teamId),u);
+        User u=currentUser(session);if(!isAdmin(u))requireTeamAccess(findTeam(teamId),u);
         return em.createQuery("select m from TeamMatch m where m.teamId=:tid order by m.playedAt desc",TeamMatch.class).setParameter("tid",teamId).getResultList().stream().map(this::matchView).toList();
     }
     @PostMapping("/{teamId}/matches") @Transactional public Map<String,Object> addMatch(@PathVariable Long teamId,@RequestBody(required=false) MatchRequest r,HttpSession session) {
