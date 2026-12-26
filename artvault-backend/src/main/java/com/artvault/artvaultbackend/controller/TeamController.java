@@ -45,6 +45,17 @@ public class TeamController {
         if(t.description.length()>500) throw bad("Team description is too long.");
         t.leaderUserId=u.getId(); em.persist(t); em.flush(); log(t.id,u.getId(),"TEAM_CREATED","Created team "+t.name); return teamView(t);
     }
+    @GetMapping("/{teamId}/eligible-users")
+    public List<Map<String,Object>> eligibleUsers(@PathVariable Long teamId,@RequestParam(required=false) String q,HttpSession session) {
+        User actor=currentUser(session);requireManager(findTeam(teamId),actor);
+        Set<Long> assigned=new HashSet<>(em.createQuery("select t.leaderUserId from Team t",Long.class).getResultList());
+        assigned.addAll(em.createQuery("select m.userId from TeamMember m",Long.class).getResultList());
+        String needle=q==null?"":q.trim().toLowerCase(Locale.ROOT);
+        return users.findAll().stream().filter(u->"USER".equals(u.getRole())&&!assigned.contains(u.getId()))
+                .filter(u->needle.isEmpty()||u.getUsername().toLowerCase(Locale.ROOT).contains(needle))
+                .limit(50).map(u->Map.<String,Object>of("id",u.getId(),"username",u.getUsername())).toList();
+    }
+
     @GetMapping("/invitations/me") public List<Map<String,Object>> myInvitations(HttpSession session) {
         User u=currentUser(session);
         return em.createQuery("select i from TeamInvitation i where i.invitedUserId=:uid and i.status='PENDING' order by i.createdAt desc",TeamInvitation.class).setParameter("uid",u.getId()).getResultList().stream().map(i->{Team t=em.find(Team.class,i.teamId);return Map.<String,Object>of("id",i.id,"teamId",i.teamId,"teamName",t==null?"Unavailable team":t.name,"invitedByUserId",i.invitedByUserId,"status",i.status,"createdAt",i.createdAt);}).toList();
@@ -119,7 +130,7 @@ public class TeamController {
     }
     @PostMapping("/{teamId}/leave") @Transactional
     public Map<String,String> leaveTeam(@PathVariable Long teamId,HttpSession session) {
-        User u=currentUser(session);Team t=findTeam(teamId);
+        User u=currentUser(session);em.find(User.class,u.getId(),LockModeType.PESSIMISTIC_WRITE);Team t=findTeam(teamId);
         if(Objects.equals(t.leaderUserId,u.getId()))throw bad("The Team Leader cannot leave their own team. Contact the Super Admin for a leadership change.");
         List<TeamMember> rows=em.createQuery("select m from TeamMember m where m.teamId=:tid and m.userId=:uid",TeamMember.class).setParameter("tid",teamId).setParameter("uid",u.getId()).getResultList();
         if(rows.isEmpty())throw notFound("You are not a member of this team.");
