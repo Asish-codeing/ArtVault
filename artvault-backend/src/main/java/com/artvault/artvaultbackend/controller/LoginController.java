@@ -17,6 +17,7 @@ import com.artvault.artvaultbackend.repository.UserRepository;
 import com.artvault.artvaultbackend.service.ActivityService;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 @RestController
@@ -141,8 +142,12 @@ public class LoginController {
 
     // Invalidate the server-side session and its authentication cookie.
     @PostMapping("/logout")
-    public Map<String, String> logout(HttpSession session) {
+    public Map<String, String> logout(HttpSession session, HttpServletResponse response) {
         session.invalidate();
+        response.setHeader(
+            "Set-Cookie",
+            "JSESSIONID=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=None"
+        );
         return Map.of("message", "Logged out successfully.");
     }
 
