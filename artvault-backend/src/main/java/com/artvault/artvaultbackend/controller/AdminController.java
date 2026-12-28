@@ -81,7 +81,7 @@ public class AdminController {
             @RequestBody(required = false) Map<String, String> request,
             HttpSession session) {
 
-        adminAuthorizationService.requireOwner(session);
+        adminAuthorizationService.requireAdmin(session);
 
         Long currentAdminId =
             (Long) session.getAttribute("userId");
@@ -105,11 +105,11 @@ public class AdminController {
         String newRole = request.get("role").trim();
 
         if (!newRole.equals("USER") &&
-                !newRole.equals("ADMIN")) {
+                !newRole.equals("ADMIN") && !newRole.equals("TEAM_LEADER")) {
 
             throw new ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
-                "Role must be USER or ADMIN."
+                "Role must be USER, TEAM_LEADER or ADMIN."
             );
         }
 
