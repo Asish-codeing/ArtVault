@@ -62,7 +62,7 @@ public class MembershipService {
 
         users.findById(request.getUserId()).orElseThrow(()->new ResponseStatusException(HttpStatus.CONFLICT,"The member account no longer exists."));
         LocalDateTime now=LocalDateTime.now();
-        MembershipSubscription subscription=subscriptions.findByUserIdForUpdate(request.getUserId()).orElseGet(()->{
+        MembershipSubscription subscription=subscriptions.findByUserId(request.getUserId()).orElseGet(()->{
             MembershipSubscription created=new MembershipSubscription(); created.setUserId(request.getUserId()); return created;
         });
         LocalDateTime previousExpiry=subscription.getExpiresAt();
