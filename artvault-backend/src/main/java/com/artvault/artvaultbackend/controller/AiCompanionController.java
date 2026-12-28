@@ -82,8 +82,7 @@ public class AiCompanionController {
             "generationConfig", Map.of("maxOutputTokens", 700)
         );
 
-        try {
-            JsonNode response = null;
+        JsonNode response = null;
             for (int attempt = 1; attempt <= 3; attempt++) {
                 try {
                     response = restClient.post()
@@ -131,8 +130,7 @@ public class AiCompanionController {
             if (answer.isEmpty()) {
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "The AI service returned an empty reply.");
             }
-            return new ChatResponse(answer.toString());
-        }
+        return new ChatResponse(answer.toString());
     }
 
     public record ChatRequest(String botName, String message, List<ChatMessage> history) {}
