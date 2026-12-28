@@ -38,6 +38,7 @@ public class TeamController {
     @PostMapping @Transactional public Map<String,Object> create(@RequestBody(required=false) TeamRequest r,HttpSession session) {
         User u=currentUser(session);
         if(r==null||blank(r.name())||r.name().trim().length()>60) throw bad("Team name is required (maximum 60 characters).");
+        if(!"TEAM_LEADER".equals(u.getRole()) && !isOwner(u)) throw forbidden("Only an Admin-promoted Team Leader can create a team.");
         if(hasActiveTeam(u.getId())) throw conflict("A user can belong to only one active team.");
         Team t=new Team(); t.name=r.name().trim(); t.description=r.description()==null?"":r.description().trim();
         if(t.description.length()>500) throw bad("Team description is too long.");
@@ -134,7 +135,7 @@ public class TeamController {
     }
     @DeleteMapping("/{teamId}") @Transactional
     public Map<String,String> deleteTeam(@PathVariable Long teamId,HttpSession session) {
-        User actor=currentUser(session);if(!isOwner(actor))throw forbidden("Only the Super Admin can delete a team.");
+        User actor=currentUser(session);if(!isAdmin(actor))throw forbidden("Only an Admin can delete a team.");
         Team t=findTeam(teamId);
         em.createQuery("delete from TeamActivity a where a.teamId=:tid").setParameter("tid",teamId).executeUpdate();
         em.createQuery("delete from TeamMessage m where m.teamId=:tid").setParameter("tid",teamId).executeUpdate();
@@ -158,7 +159,7 @@ public class TeamController {
     private boolean hasActiveTeam(Long id){if(em.createQuery("select count(t) from Team t where t.leaderUserId=:uid",Long.class).setParameter("uid",id).getSingleResult()>0)return true;return em.createQuery("select count(m) from TeamMember m where m.userId=:uid",Long.class).setParameter("uid",id).getSingleResult()>0;}
     private void requireTeamReadAccess(Team t,User u){if(isAdmin(u))return;requireTeamAccess(t,u);}
     private void requireTeamAccess(Team t,User u){if(isOwner(u)||Objects.equals(t.leaderUserId,u.getId()))return;Long n=em.createQuery("select count(m) from TeamMember m where m.teamId=:tid and m.userId=:uid",Long.class).setParameter("tid",t.id).setParameter("uid",u.getId()).getSingleResult();if(n==0)throw forbidden("You are not a member of this team.");}
-    private void requireManager(Team t,User u){if(isOwner(u)||Objects.equals(t.leaderUserId,u.getId()))return;throw forbidden("Only this team's leader or the Super Admin can manage it.");}
+    private void requireManager(Team t,User u){if(isAdmin(u)||Objects.equals(t.leaderUserId,u.getId()))return;throw forbidden("Only this team leader or an Admin can manage it.");}
     private void log(Long team,Long actor,String action,String details){TeamActivity a=new TeamActivity();a.teamId=team;a.actorUserId=actor;a.action=action;a.details=details;em.persist(a);}
     private String username(Long id){return users.findById(id).map(User::getUsername).orElse("Unknown");}
     private boolean blank(String s){return s==null||s.isBlank();}
