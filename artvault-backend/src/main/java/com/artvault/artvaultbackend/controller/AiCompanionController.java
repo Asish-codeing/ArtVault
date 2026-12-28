@@ -82,13 +82,38 @@ public class AiCompanionController {
             "generationConfig", Map.of("maxOutputTokens", 700)
         );
 
-        try {
-            JsonNode response = restClient.post()
-                .uri("/v1beta/models/{model}:generateContent", model)
-                .header("x-goog-api-key", apiKey)
-                .body(payload)
-                .retrieve()
-                .body(JsonNode.class);
+        JsonNode response = null;
+            for (int attempt = 1; attempt <= 3; attempt++) {
+                try {
+                    response = restClient.post()
+                        .uri("/v1beta/models/{model}:generateContent", model)
+                        .header("x-goog-api-key", apiKey)
+                        .body(payload)
+                        .retrieve()
+                        .body(JsonNode.class);
+                    break;
+                } catch (RestClientResponseException ex) {
+                    int upstreamStatus = ex.getStatusCode().value();
+                    boolean temporary = upstreamStatus == 429 || upstreamStatus == 503 || upstreamStatus == 504;
+                    if (!temporary || attempt == 3) {
+                        throw new ResponseStatusException(
+                            HttpStatus.BAD_GATEWAY,
+                            temporary
+                                ? "The AI companion is busy right now. Please try again in a minute."
+                                : "The AI service could not complete that request. Please try again later."
+                        );
+                    }
+                    try {
+                        Thread.sleep(800L * attempt);
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        throw new ResponseStatusException(
+                            HttpStatus.SERVICE_UNAVAILABLE,
+                            "The AI request was interrupted. Please try again."
+                        );
+                    }
+                }
+            }
 
             StringBuilder answer = new StringBuilder();
             JsonNode parts = response == null ? null
@@ -105,13 +130,7 @@ public class AiCompanionController {
             if (answer.isEmpty()) {
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "The AI service returned an empty reply.");
             }
-            return new ChatResponse(answer.toString());
-        } catch (RestClientResponseException ex) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_GATEWAY,
-                "The AI service is temporarily unavailable (HTTP " + ex.getStatusCode().value() + ")."
-            );
-        }
+        return new ChatResponse(answer.toString());
     }
 
     public record ChatRequest(String botName, String message, List<ChatMessage> history) {}
