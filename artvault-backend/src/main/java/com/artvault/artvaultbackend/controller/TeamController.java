@@ -91,7 +91,7 @@ public class TeamController {
         User removed=users.findById(userId).orElse(null);rows.forEach(em::remove);log(teamId,actor.getId(),"MEMBER_REMOVED","Removed "+(removed==null?"user "+userId:removed.getUsername()));return Map.of("message","Team member removed.");
     }
     @GetMapping("/{teamId}/messages") public List<Map<String,Object>> messages(@PathVariable Long teamId,HttpSession session) {
-        User u=currentUser(session);requireTeamAccess(findTeam(teamId),u);
+        User u=currentUser(session);requireTeamReadAccess(findTeam(teamId),u);
         List<TeamMessage> rows=em.createQuery("select m from TeamMessage m where m.teamId=:tid order by m.createdAt desc",TeamMessage.class).setParameter("tid",teamId).setMaxResults(100).getResultList();Collections.reverse(rows);
         return rows.stream().map(m->Map.<String,Object>of("id",m.id,"senderUserId",m.senderUserId,"sender",username(m.senderUserId),"body",m.body,"createdAt",m.createdAt)).toList();
     }
@@ -160,6 +160,7 @@ public class TeamController {
     private Team findTeam(Long id){Team t=em.find(Team.class,id);if(t==null)throw notFound("Team not found.");return t;}
     private long memberCount(Long id){return em.createQuery("select count(m) from TeamMember m where m.teamId=:tid",Long.class).setParameter("tid",id).getSingleResult();}
     private boolean hasActiveTeam(Long id){if(em.createQuery("select count(t) from Team t where t.leaderUserId=:uid",Long.class).setParameter("uid",id).getSingleResult()>0)return true;return em.createQuery("select count(m) from TeamMember m where m.userId=:uid",Long.class).setParameter("uid",id).getSingleResult()>0;}
+    private void requireTeamReadAccess(Team t,User u){if(isAdmin(u))return;requireTeamAccess(t,u);}
     private void requireTeamAccess(Team t,User u){if(isOwner(u)||Objects.equals(t.leaderUserId,u.getId()))return;Long n=em.createQuery("select count(m) from TeamMember m where m.teamId=:tid and m.userId=:uid",Long.class).setParameter("tid",t.id).setParameter("uid",u.getId()).getSingleResult();if(n==0)throw forbidden("You are not a member of this team.");}
     private void requireManager(Team t,User u){if(isOwner(u)||Objects.equals(t.leaderUserId,u.getId()))return;throw forbidden("Only this team's leader or the Super Admin can manage it.");}
     private void log(Long team,Long actor,String action,String details){TeamActivity a=new TeamActivity();a.teamId=team;a.actorUserId=actor;a.action=action;a.details=details;em.persist(a);}
