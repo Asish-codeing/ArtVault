@@ -20,13 +20,13 @@ import org.springframework.web.server.ResponseStatusException;
 public class AiCompanionController {
 
     private final RestClient restClient = RestClient.builder()
-        .baseUrl("https://api.openai.com/v1")
+        .baseUrl("https://generativelanguage.googleapis.com")
         .build();
 
-    @Value("${OPENAI_API_KEY:}")
+    @Value("${GEMINI_API_KEY:}")
     private String apiKey;
 
-    @Value("${ARTVAULT_AI_MODEL:gpt-6.3-astra}")
+    @Value("${ARTVAULT_AI_MODEL:gemini-3.8-flash}")
     private String model;
 
     @PostMapping("/chat")
@@ -52,49 +52,53 @@ public class AiCompanionController {
             ? "ArtVault Companion"
             : request.botName().trim().substring(0, Math.min(request.botName().trim().length(), 32));
 
-        List<Map<String, String>> input = new ArrayList<>();
-        input.add(Map.of(
-            "role", "developer",
-            "content", "You are " + botName + ", the friendly AI companion inside ArtVault, an anime art and manga creator community. "
-                + "Be warm, helpful, concise, and honest. Help with drawing practice, manga storytelling, creative ideas, "
-                + "ArtVault navigation, teams, and general questions. Never claim to perform actions in the app. "
-                + "Do not ask for passwords, payment credentials, or secret keys."
-        ));
+        String instructions = "You are " + botName
+            + ", the friendly AI companion inside ArtVault, an anime art and manga creator community. "
+            + "Be warm, helpful, concise, and honest. Help with drawing practice, manga storytelling, creative ideas, "
+            + "ArtVault navigation, teams, and general questions. Never claim to perform actions in the app. "
+            + "Do not ask for passwords, payment credentials, or secret keys.";
 
+        List<Map<String, Object>> contents = new ArrayList<>();
         if (request.history() != null) {
             request.history().stream()
                 .filter(item -> item != null && item.content() != null
-                    && ( "user".equals(item.role()) || "assistant".equals(item.role()) ))
+                    && ("user".equals(item.role()) || "assistant".equals(item.role())))
                 .skip(Math.max(0, request.history().size() - 12))
                 .forEach(item -> {
                     String text = item.content().trim();
                     if (!text.isEmpty() && text.length() <= 2000) {
-                        input.add(Map.of("role", item.role(), "content", text));
+                        contents.add(Map.of(
+                            "role", "assistant".equals(item.role()) ? "model" : "user",
+                            "parts", List.of(Map.of("text", text))
+                        ));
                     }
                 });
         }
-        input.add(Map.of("role", "user", "content", message));
+        contents.add(Map.of("role", "user", "parts", List.of(Map.of("text", message))));
+
+        Map<String, Object> payload = Map.of(
+            "systemInstruction", Map.of("parts", List.of(Map.of("text", instructions))),
+            "contents", contents,
+            "generationConfig", Map.of("maxOutputTokens", 700)
+        );
 
         try {
             JsonNode response = restClient.post()
-                .uri("/responses")
-                .header("Authorization", "Bearer " + apiKey)
-                .body(Map.of("model", model, "input", input, "max_output_tokens", 700))
+                .uri("/v1beta/models/{model}:generateContent", model)
+                .header("x-goog-api-key", apiKey)
+                .body(payload)
                 .retrieve()
                 .body(JsonNode.class);
 
             StringBuilder answer = new StringBuilder();
-            JsonNode output = response == null ? null : response.path("output");
-            if (output != null && output.isArray()) {
-                for (JsonNode item : output) {
-                    if (!"message".equals(item.path("type").asText())) continue;
-                    JsonNode parts = item.path("content");
-                    if (!parts.isArray()) continue;
-                    for (JsonNode part : parts) {
-                        if ("output_text".equals(part.path("type").asText())) {
-                            if (!answer.isEmpty()) answer.append("\n");
-                            answer.append(part.path("text").asText(""));
-                        }
+            JsonNode parts = response == null ? null
+                : response.path("candidates").path(0).path("content").path("parts");
+            if (parts != null && parts.isArray()) {
+                for (JsonNode part : parts) {
+                    String text = part.path("text").asText("");
+                    if (!text.isBlank()) {
+                        if (!answer.isEmpty()) answer.append("\n");
+                        answer.append(text);
                     }
                 }
             }
