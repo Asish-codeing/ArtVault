@@ -5,6 +5,7 @@ import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -111,6 +112,38 @@ public class LoginController {
             "username", user.getUsername(),
             "role", user.getRole()
         );
+    }
+
+    // Restore the authenticated account when the Android app is reopened.
+    @GetMapping("/me")
+    public Map<String, Object> currentUser(HttpSession session) {
+        Object userId = session.getAttribute("userId");
+        if (!(userId instanceof Long id)) {
+            throw new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "Please log in first."
+            );
+        }
+
+        User user = userRepository.findById(id).orElseThrow(() ->
+            new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "User account not found."
+            )
+        );
+
+        return Map.of(
+            "userId", user.getId(),
+            "username", user.getUsername(),
+            "role", user.getRole()
+        );
+    }
+
+    // Invalidate the server-side session and its authentication cookie.
+    @PostMapping("/logout")
+    public Map<String, String> logout(HttpSession session) {
+        session.invalidate();
+        return Map.of("message", "Logged out successfully.");
     }
 
     // LOGIN REQUEST
