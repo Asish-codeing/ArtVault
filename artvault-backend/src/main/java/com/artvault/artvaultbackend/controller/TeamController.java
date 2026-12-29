@@ -7,6 +7,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.HttpSession;
 import jakarta.transaction.Transactional;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.http.MediaType;
 import org.springframework.web.multipart.MultipartFile;
 import com.cloudinary.Cloudinary;
@@ -15,6 +16,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /** Team APIs enforce all membership and role rules on the server. */
 @RestController
@@ -92,6 +95,38 @@ public class TeamController {
         User removed=users.findById(userId).orElse(null);rows.forEach(em::remove);log(teamId,actor.getId(),"MEMBER_REMOVED","Removed "+(removed==null?"user "+userId:removed.getUsername()));return Map.of("message","Team member removed.");
     }
     private static final Set<String> CHAT_CHANNELS = Set.of("general","character-designs","story-script","wip-feedback","references");
+    private static final Map<Long, CopyOnWriteArrayList<SseEmitter>> TEAM_STREAMS = new ConcurrentHashMap<>();
+
+    @GetMapping(value="/{teamId}/messages/events", produces=MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter streamMessages(@PathVariable Long teamId,
+            @RequestParam(defaultValue="general") String channel, HttpSession session) {
+        User viewer=currentUser(session);
+        requireTeamReadAccess(findTeam(teamId),viewer);
+        String key=normalChannel(channel);
+        SseEmitter emitter=new SseEmitter(0L);
+        CopyOnWriteArrayList<SseEmitter> streams=TEAM_STREAMS.computeIfAbsent(teamId,id->new CopyOnWriteArrayList<>());
+        streams.add(emitter);
+        Runnable remove=()->{
+            streams.remove(emitter);
+            if(streams.isEmpty())TEAM_STREAMS.remove(teamId,streams);
+        };
+        emitter.onCompletion(remove);
+        emitter.onTimeout(remove);
+        emitter.onError(error->remove.run());
+        try { emitter.send(SseEmitter.event().name("ready").data(Map.of("teamId",teamId,"channel",key))); }
+        catch(Exception error){remove.run();emitter.completeWithError(error);}
+        return emitter;
+    }
+
+    private void publishTeamEvent(Long teamId,String channel,Long messageId,String eventType) {
+        CopyOnWriteArrayList<SseEmitter> streams=TEAM_STREAMS.get(teamId);
+        if(streams==null)return;
+        Map<String,Object> event=Map.of("teamId",teamId,"channel",channel,"messageId",messageId,"type",eventType);
+        for(SseEmitter emitter:streams) {
+            try { emitter.send(SseEmitter.event().name("team-chat").data(event)); }
+            catch(Exception error){streams.remove(emitter);emitter.completeWithError(error);}
+        }
+    }
 
     @GetMapping("/{teamId}/messages")
     public List<Map<String,Object>> messages(@PathVariable Long teamId,
@@ -140,7 +175,7 @@ public class TeamController {
         Object url=upload.get("secure_url");Object publicId=upload.get("public_id");
         if(url==null||publicId==null)throw new IllegalStateException("Team artwork upload failed.");
         TeamMessage message=new TeamMessage();message.teamId=teamId;message.senderUserId=u.getId();message.body=caption.trim();message.channelKey=key;message.parentMessageId=parentMessageId;message.imageUrl=url.toString();message.cloudinaryPublicId=publicId.toString();
-        try { em.persist(message);em.flush();return messageView(message,u.getId()); }
+        try { em.persist(message);em.flush();publishTeamEvent(teamId,key,message.id,"attachment");return messageView(message,u.getId()); }
         catch(RuntimeException failure){try{cloudinary.uploader().destroy(publicId.toString(),ObjectUtils.asMap("resource_type","image","invalidate",true));}catch(Exception cleanup){failure.addSuppressed(cleanup);}throw failure;}
     }
     private String detectTeamImageType(byte[] b) {
