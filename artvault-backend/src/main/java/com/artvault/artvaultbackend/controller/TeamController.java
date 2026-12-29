@@ -7,6 +7,10 @@ import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.HttpSession;
 import jakarta.transaction.Transactional;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
+import com.cloudinary.Cloudinary;
+import com.cloudinary.utils.ObjectUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
@@ -20,8 +24,9 @@ public class TeamController {
     private final EntityManager em;
     private final UserRepository users;
     private final AdminAuthorizationService adminAuth;
-    public TeamController(EntityManager em, UserRepository users, AdminAuthorizationService adminAuth) {
-        this.em=em; this.users=users; this.adminAuth=adminAuth;
+    private final Cloudinary cloudinary;
+    public TeamController(EntityManager em, UserRepository users, AdminAuthorizationService adminAuth, Cloudinary cloudinary) {
+        this.em=em; this.users=users; this.adminAuth=adminAuth; this.cloudinary=cloudinary;
     }
 
     @GetMapping public List<Map<String,Object>> list(HttpSession session) {
@@ -113,6 +118,39 @@ public class TeamController {
         return messageView(m,u.getId());
     }
 
+    @PostMapping(value="/{teamId}/messages/attachment", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Transactional
+    public Map<String,Object> uploadMessageAttachment(@PathVariable Long teamId,
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(defaultValue="general") String channel,
+            @RequestParam(required=false) Long parentMessageId,
+            @RequestParam(defaultValue="") String caption,
+            HttpSession session) throws java.io.IOException {
+        User u=currentUser(session);requireTeamAccess(findTeam(teamId),u);
+        String key=normalChannel(channel);
+        if(file==null||file.isEmpty())throw bad("Choose an image to share.");
+        if(file.getSize()>10L*1024*1024)throw bad("Team artwork must be 10 MB or smaller.");
+        if(caption.trim().length()>1000)throw bad("Caption cannot exceed 1000 characters.");
+        byte[] bytes=file.getBytes();
+        String type=detectTeamImageType(bytes);
+        if(type==null)throw bad("Only JPG, PNG and WEBP images are allowed.");
+        if(file.getContentType()!=null&&!file.getContentType().equalsIgnoreCase(type))throw bad("Image content does not match its file type.");
+        if(parentMessageId!=null){TeamMessage parent=em.find(TeamMessage.class,parentMessageId);if(parent==null||!Objects.equals(parent.teamId,teamId)||!Objects.equals(parent.channelKey,key))throw bad("Thread parent must belong to this team and channel.");}
+        Map upload=cloudinary.uploader().upload(bytes,ObjectUtils.asMap("folder","artvault/team-chat","resource_type","image"));
+        Object url=upload.get("secure_url");Object publicId=upload.get("public_id");
+        if(url==null||publicId==null)throw new IllegalStateException("Team artwork upload failed.");
+        TeamMessage message=new TeamMessage();message.teamId=teamId;message.senderUserId=u.getId();message.body=caption.trim();message.channelKey=key;message.parentMessageId=parentMessageId;message.imageUrl=url.toString();message.cloudinaryPublicId=publicId.toString();
+        try { em.persist(message);em.flush();return messageView(message,u.getId()); }
+        catch(RuntimeException failure){try{cloudinary.uploader().destroy(publicId.toString(),ObjectUtils.asMap("resource_type","image","invalidate",true));}catch(Exception cleanup){failure.addSuppressed(cleanup);}throw failure;}
+    }
+    private String detectTeamImageType(byte[] b) {
+        if(b==null||b.length<12)return null;
+        if((b[0]&255)==255&&(b[1]&255)==216&&(b[2]&255)==255)return "image/jpeg";
+        if((b[0]&255)==137&&b[1]=='P'&&b[2]=='N'&&b[3]=='G'&&b[4]==13&&b[5]==10&&b[6]==26&&b[7]==10)return "image/png";
+        if(b[0]=='R'&&b[1]=='I'&&b[2]=='F'&&b[3]=='F'&&b[8]=='W'&&b[9]=='E'&&b[10]=='B'&&b[11]=='P')return "image/webp";
+        return null;
+    }
+
     @PostMapping("/{teamId}/messages/{messageId}/reactions") @Transactional
     public Map<String,Object> toggleReaction(@PathVariable Long teamId,@PathVariable Long messageId,
             @RequestBody(required=false) ReactionRequest request,HttpSession session) {
@@ -130,7 +168,7 @@ public class TeamController {
 
     private Map<String,Object> messageView(TeamMessage m,Long viewerId) {
         Map<String,Object> out=new HashMap<>();out.put("id",m.id);out.put("senderUserId",m.senderUserId);out.put("sender",username(m.senderUserId));
-        out.put("body",m.body);out.put("createdAt",m.createdAt);out.put("channel",m.channelKey);out.put("parentMessageId",m.parentMessageId);
+        out.put("body",m.body);out.put("imageUrl",m.imageUrl);out.put("createdAt",m.createdAt);out.put("channel",m.channelKey);out.put("parentMessageId",m.parentMessageId);
         out.put("replyCount",em.createQuery("select count(x) from TeamMessage x where x.parentMessageId=:pid",Long.class).setParameter("pid",m.id).getSingleResult());
         out.put("reactions",reactionSummary(m.id,viewerId));return out;
     }
