@@ -1,6 +1,6 @@
 package com.artvault.artvaultbackend.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpSession;
 import java.util.ArrayList;
 import java.util.List;
