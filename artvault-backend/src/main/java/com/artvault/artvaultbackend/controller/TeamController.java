@@ -86,16 +86,62 @@ public class TeamController {
         if(rows.isEmpty())throw notFound("Team member not found.");
         User removed=users.findById(userId).orElse(null);rows.forEach(em::remove);log(teamId,actor.getId(),"MEMBER_REMOVED","Removed "+(removed==null?"user "+userId:removed.getUsername()));return Map.of("message","Team member removed.");
     }
-    @GetMapping("/{teamId}/messages") public List<Map<String,Object>> messages(@PathVariable Long teamId,HttpSession session) {
+    private static final Set<String> CHAT_CHANNELS = Set.of("general","character-designs","story-script","wip-feedback","references");
+
+    @GetMapping("/{teamId}/messages")
+    public List<Map<String,Object>> messages(@PathVariable Long teamId,
+            @RequestParam(defaultValue="general") String channel,
+            @RequestParam(required=false) Long parentId, HttpSession session) {
         User u=currentUser(session);requireTeamReadAccess(findTeam(teamId),u);
-        List<TeamMessage> rows=em.createQuery("select m from TeamMessage m where m.teamId=:tid order by m.createdAt desc",TeamMessage.class).setParameter("tid",teamId).setMaxResults(100).getResultList();Collections.reverse(rows);
-        return rows.stream().map(m->Map.<String,Object>of("id",m.id,"senderUserId",m.senderUserId,"sender",username(m.senderUserId),"body",m.body,"createdAt",m.createdAt)).toList();
+        String key=normalChannel(channel);
+        String jpql=parentId==null
+                ? "select m from TeamMessage m where m.teamId=:tid and m.channelKey=:channel and m.parentMessageId is null order by m.createdAt desc"
+                : "select m from TeamMessage m where m.teamId=:tid and m.channelKey=:channel and m.parentMessageId=:parent order by m.createdAt asc";
+        var query=em.createQuery(jpql,TeamMessage.class).setParameter("tid",teamId).setParameter("channel",key).setMaxResults(100);
+        if(parentId!=null){TeamMessage parent=em.find(TeamMessage.class,parentId);if(parent==null||!Objects.equals(parent.teamId,teamId))throw notFound("Parent message not found.");query.setParameter("parent",parentId);}
+        List<TeamMessage> rows=query.getResultList();if(parentId==null)Collections.reverse(rows);
+        return rows.stream().map(m->messageView(m,u.getId())).toList();
     }
-    @PostMapping("/{teamId}/messages") @Transactional public Map<String,Object> sendMessage(@PathVariable Long teamId,@RequestBody(required=false) MessageRequest r,HttpSession session) {
+
+    @PostMapping("/{teamId}/messages") @Transactional
+    public Map<String,Object> sendMessage(@PathVariable Long teamId,@RequestBody(required=false) MessageRequest r,HttpSession session) {
         User u=currentUser(session);requireTeamAccess(findTeam(teamId),u);
         if(r==null||blank(r.body())||r.body().trim().length()>1000)throw bad("Message must contain 1–1000 characters.");
-        TeamMessage m=new TeamMessage();m.teamId=teamId;m.senderUserId=u.getId();m.body=r.body().trim();em.persist(m);
-        return Map.of("id",m.id,"senderUserId",u.getId(),"sender",u.getUsername(),"body",m.body,"createdAt",m.createdAt);
+        String channel=normalChannel(r.channel());
+        if(r.parentMessageId()!=null){TeamMessage parent=em.find(TeamMessage.class,r.parentMessageId());if(parent==null||!Objects.equals(parent.teamId,teamId)||!Objects.equals(parent.channelKey,channel))throw bad("Thread parent must belong to this team and channel.");}
+        TeamMessage m=new TeamMessage();m.teamId=teamId;m.senderUserId=u.getId();m.body=r.body().trim();m.channelKey=channel;m.parentMessageId=r.parentMessageId();em.persist(m);
+        return messageView(m,u.getId());
+    }
+
+    @PostMapping("/{teamId}/messages/{messageId}/reactions") @Transactional
+    public Map<String,Object> toggleReaction(@PathVariable Long teamId,@PathVariable Long messageId,
+            @RequestBody(required=false) ReactionRequest request,HttpSession session) {
+        User u=currentUser(session);requireTeamAccess(findTeam(teamId),u);
+        TeamMessage message=em.find(TeamMessage.class,messageId);
+        if(message==null||!Objects.equals(message.teamId,teamId))throw notFound("Message not found.");
+        String emoji=request==null?null:request.emoji();
+        if(!Set.of("❤️","🔥","👏","😂").contains(emoji))throw bad("Unsupported reaction.");
+        List<TeamMessageReaction> existing=em.createQuery("select r from TeamMessageReaction r where r.messageId=:mid and r.userId=:uid and r.emoji=:emoji",TeamMessageReaction.class)
+                .setParameter("mid",messageId).setParameter("uid",u.getId()).setParameter("emoji",emoji).getResultList();
+        if(existing.isEmpty()){TeamMessageReaction reaction=new TeamMessageReaction();reaction.messageId=messageId;reaction.userId=u.getId();reaction.emoji=emoji;em.persist(reaction);}
+        else existing.forEach(em::remove);
+        return Map.of("messageId",messageId,"reactions",reactionSummary(messageId,u.getId()));
+    }
+
+    private Map<String,Object> messageView(TeamMessage m,Long viewerId) {
+        Map<String,Object> out=new HashMap<>();out.put("id",m.id);out.put("senderUserId",m.senderUserId);out.put("sender",username(m.senderUserId));
+        out.put("body",m.body);out.put("createdAt",m.createdAt);out.put("channel",m.channelKey);out.put("parentMessageId",m.parentMessageId);
+        out.put("replyCount",em.createQuery("select count(x) from TeamMessage x where x.parentMessageId=:pid",Long.class).setParameter("pid",m.id).getSingleResult());
+        out.put("reactions",reactionSummary(m.id,viewerId));return out;
+    }
+    private List<Map<String,Object>> reactionSummary(Long messageId,Long viewerId) {
+        List<Object[]> rows=em.createQuery("select r.emoji,count(r),sum(case when r.userId=:uid then 1 else 0 end) from TeamMessageReaction r where r.messageId=:mid group by r.emoji",Object[].class)
+                .setParameter("mid",messageId).setParameter("uid",viewerId).getResultList();
+        return rows.stream().map(row->Map.<String,Object>of("emoji",row[0],"count",row[1],"reactedByMe",row[2]!=null&&((Number)row[2]).longValue()>0)).toList();
+    }
+    private String normalChannel(String channel) {
+        String key=channel==null||channel.isBlank()?"general":channel.trim().toLowerCase(Locale.ROOT);
+        if(!CHAT_CHANNELS.contains(key))throw bad("Unknown team chat channel.");return key;
     }
     @GetMapping("/{teamId}/matches") public List<Map<String,Object>> matches(@PathVariable Long teamId,HttpSession session) {
         User u=currentUser(session);if(!isAdmin(u))requireTeamAccess(findTeam(teamId),u);
@@ -137,6 +183,7 @@ public class TeamController {
         User actor=currentUser(session);if(!isOwner(actor))throw forbidden("Only the Super Admin can delete a team.");
         Team t=findTeam(teamId);
         em.createQuery("delete from TeamActivity a where a.teamId=:tid").setParameter("tid",teamId).executeUpdate();
+        em.createQuery("delete from TeamMessageReaction r where r.messageId in (select m.id from TeamMessage m where m.teamId=:tid)").setParameter("tid",teamId).executeUpdate();
         em.createQuery("delete from TeamMessage m where m.teamId=:tid").setParameter("tid",teamId).executeUpdate();
         em.createQuery("delete from TeamMatch m where m.teamId=:tid").setParameter("tid",teamId).executeUpdate();
         em.createQuery("delete from TeamInvitation i where i.teamId=:tid").setParameter("tid",teamId).executeUpdate();
@@ -168,6 +215,7 @@ public class TeamController {
     private ResponseStatusException notFound(String m){return new ResponseStatusException(HttpStatus.NOT_FOUND,m);}
     public record TeamRequest(String name,String description){}
     public record InvitationResponse(boolean accept){}
-    public record MessageRequest(String body){}
+    public record MessageRequest(String body,String channel,Long parentMessageId){}
+    public record ReactionRequest(String emoji){}
     public record MatchRequest(String opponent,String result,Integer points,LocalDateTime playedAt){}
 }
