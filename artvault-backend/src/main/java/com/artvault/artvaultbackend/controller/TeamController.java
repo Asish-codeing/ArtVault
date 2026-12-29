@@ -120,7 +120,7 @@ public class TeamController {
         TeamMessage message=em.find(TeamMessage.class,messageId);
         if(message==null||!Objects.equals(message.teamId,teamId))throw notFound("Message not found.");
         String emoji=request==null?null:request.emoji();
-        if(!Set.of("❤️","🔥","👏","😂").contains(emoji))throw bad("Unsupported reaction.");
+        if(emoji==null||!Set.of("❤️","🔥","👏","😂").contains(emoji))throw bad("Unsupported reaction.");
         List<TeamMessageReaction> existing=em.createQuery("select r from TeamMessageReaction r where r.messageId=:mid and r.userId=:uid and r.emoji=:emoji",TeamMessageReaction.class)
                 .setParameter("mid",messageId).setParameter("uid",u.getId()).setParameter("emoji",emoji).getResultList();
         if(existing.isEmpty()){TeamMessageReaction reaction=new TeamMessageReaction();reaction.messageId=messageId;reaction.userId=u.getId();reaction.emoji=emoji;em.persist(reaction);}
